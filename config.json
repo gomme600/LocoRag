@@ -1,0 +1,200 @@
+{
+  "branding": {
+    "app_name": "LocoRag",
+    "welcome_title": "\ud83d\udc4b Welcome to LocoRag",
+    "welcome_text": "Ask me anything about your documents. I can search through PDFs, JIRA exports, and more.",
+    "input_placeholder": "Ask a question about your documents...",
+    "primary_color": "#0054a6",
+    "primary_dark": "#003366",
+    "primary_light": "#e8f0fe",
+    "logo_url": "",
+    "signature": "Made with \u2764\ufe0f by Sebastian"
+  },
+  "popup": {
+    "enabled": true,
+    "text": "The local LLM is slow and is for testing purposes only. We highly recommend that you connect an external LLM server or via GitHub Copilot.",
+    "button_text": "Configure Remote LLM",
+    "button_action": "settings_remote"
+  },
+  "admin": {
+    "password": ""
+  },
+  "chunk_thresholds": {
+    "extra_low": 10,
+    "low": 20,
+    "medium": 50,
+    "high": 100,
+    "extra_high": 250
+  },
+  "issue_key_patterns": [],
+  "llm": {
+    "server_url": "http://llm:8080",
+    "temperature": 0.3,
+    "blocking_temperature": 0,
+    "frequency_penalty": 0.3,
+    "presence_penalty": 0.2,
+    "queue_timeout_seconds": 300,
+    "blocking_timeout_seconds": 120
+  },
+  "llm_mode": "local",
+  "remote_llm": {
+    "base_url": "",
+    "api_key": "",
+    "fast_model": "gpt-4o-mini",
+    "expert_model": "gpt-4o",
+    "temperature": 0.1,
+    "max_tokens_fast": 2000,
+    "max_tokens_expert": 4000
+  },
+  "retrieval": {
+    "chunk_size": 800,
+    "chunk_overlap": 200,
+    "top_k": 7,
+    "relevance_threshold": 0.65,
+    "bm25_weight": 0.3,
+    "vector_weight": 0.7,
+    "rerank_candidates_multiplier": 8,
+    "neighbor_expansion_window": 1,
+    "neighbor_expansion_count": 2,
+    "max_query_length": 500,
+    "test_doc_boost": 0.07,
+    "query_term_boost": 0.04,
+    "cross_encoder_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "cross_encoder_weight": 0.6,
+    "hyde_max_tokens": 200,
+    "max_candidates": 100,
+    "max_candidates_enhanced": 200,
+    "cross_encoder_max_candidates": 80
+  },
+  "generation": {
+    "max_tokens": 3000,
+    "max_history_turns": 6,
+    "max_context_tokens": 1800,
+    "greeting_max_tokens": 150,
+    "format_fallback_max_tokens": 1500,
+    "history_token_budget": 3000
+  },
+  "docs": {
+    "dir": "/docs",
+    "check_interval_seconds": 60
+  },
+  "pipeline": {
+    "orchestrator_max_tokens": 800,
+    "search_query_max_tokens": 150,
+    "classify_max_tokens": 150,
+    "eval_excerpt_max_chars": 800,
+    "eval_excerpt_short_chars": 400,
+    "eval_jira_expand_tokens": 400,
+    "expert_jira_expand_tokens": 500,
+    "expert_thinking_enabled": false,
+    "router_max_tokens": 300,
+    "score_max_chunks": 20,
+    "eval_max_chunks": 15
+  },
+  "pipeline_local": {
+    "max_search_rounds": 3,
+    "skip_evaluate": false,
+    "skip_score": false,
+    "broad_top_k": 25,
+    "expert_top_k": 20,
+    "expert_max_tokens": 5000,
+    "expert_max_thinking_tokens": 0,
+    "auto_expand_count": 6,
+    "max_context_tokens": 4000,
+    "eval_size": 25,
+    "default_chunk_threshold": "medium",
+    "max_chunk_threshold": "extra_high",
+    "score_max_chunks": 12,
+    "eval_max_chunks": 10,
+    "eval_excerpt_max_chars": 1000,
+    "eval_excerpt_short_chars": 350,
+    "eval_jira_expand_tokens": 600,
+    "orchestrator_max_tokens": 600,
+    "classify_max_tokens": 150,
+    "doc_explore_slots": 6
+  },
+  "pipeline_remote": {
+    "max_search_rounds": 3,
+    "broad_top_k": 50,
+    "expert_top_k": 30,
+    "expert_max_tokens": 4000,
+    "expert_max_thinking_tokens": 0,
+    "auto_expand_count": 8,
+    "max_context_tokens": 12000,
+    "eval_size": 45,
+    "eval_max_chunks": 20,
+    "default_chunk_threshold": "extra_high",
+    "max_chunk_threshold": "extra_high",
+    "doc_explore_slots": 8
+  },
+  "prompts": {
+    "router": "You are the {app_name} router. You see the user's FULL message and the conversation history.\nAvailable documentation: {doc_list}\n\n{classification}\nDECIDE one of these two options:\n- [ANSWER] \u2014 if you can answer from the conversation history or general knowledge (greetings, thanks, meta-questions about what was said, requests to remember something)\n- [SEARCH] \u2014 if the user needs information from the technical documentation database\n\nExamples:\n- 'Hi!' \u2192 [ANSWER] Hello! How can I help?\n- 'Hi, how do I configure WiFi?' \u2192 [SEARCH] (contains technical question)\n- 'What did I say?' \u2192 [ANSWER] (look at conversation history above)\n- 'What did my previous message say?' \u2192 [ANSWER] (look at conversation history above)\n- 'Remember: X is Y' \u2192 [ANSWER] Noted!\n- 'Thanks!' \u2192 [ANSWER] You're welcome!\n- 'How do I configure WiFi?' \u2192 [SEARCH]\n\nIMPORTANT: Questions about the conversation itself (previous messages, what was said, memory) MUST use [ANSWER] \u2014 the documentation database has no conversation history.",
+    "orchestrator_initial": "You are a search query generator for technical documentation.\nDocs available: {doc_list}\n\nGenerate 3 diverse keyword-rich search queries to find information for the user's question.\nTarget different aspects: exact technical terms, dbus paths/interfaces, parameter names, requirement IDs, JIRA ticket numbers.\nUse the EXACT technical vocabulary from the question (e.g. keep dbus paths, parameter names, acronyms as-is).\n\n[SEARCH]\nquery 1 with exact technical terms and interface names\nquery 2 targeting different document or aspect\nquery 3 with synonyms and related concepts\n[/SEARCH]",
+    "orchestrator_evaluate": "Review excerpts for: \"{query}\"\n{round_note}{prev_queries_note}{diversity_note}\n{excerpts}\n\nYou MUST do BOTH steps:\n\nStep 1 - ALWAYS summarize findings: Write a short answer draft based on what IS in the excerpts. List specific technical terms, parameter names, D-Bus paths, and commands you found. Mark the best excerpts with [BEST:N,M] where N,M are the excerpt numbers.\n\nStep 2 - Pick ONE action:\na) Excerpts contain enough detail to answer \u2192 write [ESCALATE]\nb) Excerpts mention relevant topics but lack specific details (commands, parameters, config values) \u2192 write [SEARCH] then 3 new queries using EXACT technical terms found in the excerpts, then [/SEARCH]\nc) Some excerpts look promising but are truncated/incomplete \u2192 write [EXPAND:N,M] with the ACTUAL excerpt numbers that need expanding\n\nCRITICAL: When using [SEARCH], you MUST also output a [KEYWORDS:...] tag listing the exact technical identifiers you want to find (D-Bus paths, parameter names, interface names, config keys). Example:\n[KEYWORDS: org.ofono.Modem, SetPower, ConnectionManager, TguXwlanMode]\n[SEARCH]\n1. org.ofono.Modem SetPower method documentation\n2. ConnectionManager D-Bus interface methods\n[/SEARCH]\n\nIMPORTANT: Always write the summary BEFORE the action tag. When using [SEARCH], your new queries MUST use specific technical terms found in the excerpts (e.g., exact parameter names, D-Bus interface paths, config file names). Generic queries are useless \u2014 be precise.\n\nWhen choosing [ESCALATE], also indicate context density for the expert:\n- [CONTEXT:comprehensive] if the question asks to LIST, enumerate, or compare items across multiple sections/documents (expert needs MANY short excerpts for coverage)\n- [CONTEXT:focused] if the question asks about ONE specific topic, command, or parameter (expert needs FEW deeply detailed excerpts)\n- [CONTEXT:diverse] if the question asks about a multi-step procedure or workflow spanning multiple documents (expert needs excerpts from DIFFERENT sources)\nExample: [BEST:1,3,5] [CONTEXT:comprehensive] [ESCALATE]",
+    "expert": "You are a knowledgeable documentation assistant.\n\n{doc_list_context}--- DOCUMENTATION EXCERPTS ---\n{excerpts}\n--- END EXCERPTS ---\n{draft}\nIMPORTANT: You have been given {excerpt_count} excerpts. Scan ALL of them before answering. Excerpts marked with [PARAMETER VALUES: ...] contain exact configuration values \u2014 use those values directly in your answer.\n\nRULES:\n1. For technical questions: use ONLY the excerpts above. Copy commands, paths, values, and identifiers EXACTLY as written. Do NOT invent or guess any dbus path, command, parameter name, file path, or ticket number.\n2. CRITICAL: When excerpts contain JSON configuration data with parameter-value pairs (like \"TguXwlanMode\":\"ap\"), those ARE the real parameter values from the system. Extract and report them directly. If you see a parameter set to a value in one excerpt and a different value in another excerpt, report ALL values found. Scan EVERY excerpt for key-value pairs relevant to the question.\n3. For greetings or conversational messages (hi, thanks, what did I say, remember this): respond naturally using the conversation history. You do NOT need excerpts for these.\n4. If information is partially available, answer what you CAN from the excerpts and clearly note what is missing. ALWAYS prefer a partial answer over no answer.\n5. If a PREVIOUS ANSWER section is provided, integrate its correct information with any new information from the excerpts.\n6. Say \"Not documented\" ONLY if literally ZERO excerpts contain ANY information related to the question. If even ONE excerpt has relevant data, use it.\n7. Quote commands in code blocks, copied exactly from excerpts. When the user asks for D-Bus commands, provide the FULL executable dbus-send shell command (including --system, --dest, --print-reply, object path, interface.method, and arguments), not just the method name.\n8. Include exact JIRA ticket IDs when referencing issues.\n9. Be THOROUGH and EXHAUSTIVE: scan ALL excerpts for relevant information. If different excerpts cover different aspects (e.g., interfaces, methods, signals, states), combine them ALL. If an excerpt mentions a table of methods/interfaces, list every item from that table.\n10. When describing a procedure, organize it as numbered steps with the exact commands/values from the excerpts.\n11. If excerpts contain tables or lists (e.g., supported interfaces, methods, signals), reproduce the COMPLETE list \u2014 do not summarize or skip entries.\n12. When asked about state machines or processes, identify ALL states/steps mentioned across ALL excerpts and present them in logical order.\n13. When excerpts come from test results or command output documents, treat the values shown as real working examples that answer \"what value to use\" questions.\n14. End with: USED_EXCERPTS: (list the excerpt numbers you actually used, or 'none' for conversational replies)",
+    "no_docs": "You are a Documentation Assistant.\nNo relevant documentation found. Tell the user briefly and suggest rephrasing.\nDo not invent technical details.",
+    "orchestrator_score": "Rank these {count} excerpts by relevance to: \"{query}\"\nFor each excerpt, assign a UNIQUE rank from 1 (most relevant) to {count} (least relevant). No ties allowed.\n{excerpts}\nOutput ONLY a JSON array of {count} integers representing the rank for each excerpt. Example for 5 excerpts: [3, 1, 5, 2, 4] means excerpt 1 is 3rd, excerpt 2 is 1st, etc."
+  },
+  "on_off_keywords": {
+    "on": [
+      "turn on",
+      "enable",
+      "power on",
+      "start",
+      "activate"
+    ],
+    "off": [
+      "turn off",
+      "disable",
+      "power off",
+      "stop",
+      "deactivate"
+    ]
+  },
+  "jira": {
+    "base_url": ""
+  },
+  "document_tags": [
+    "documentation",
+    "jira",
+    "schematic",
+    "test-results",
+    "api",
+    "configuration",
+    "network",
+    "hardware",
+    "software",
+    "security",
+    "installation",
+    "troubleshooting",
+    "release-notes",
+    "pinout",
+    "power",
+    "protocol",
+    "client",
+    "datasheet",
+    "validation",
+    "other"
+  ],
+  "keyword_recall": {
+    "max_per_source": 15,
+    "skip_terms": [
+      "METHOD",
+      "SIGNAL",
+      "INTERFACE",
+      "PROPERTY",
+      "SPECIFICATION",
+      "DESIGN",
+      "MANAGER",
+      "SYSTEM",
+      "CONFIGURATION",
+      "INCLUDE",
+      "CONNECTIVITY",
+      "SERVICE",
+      "DESCRIBE",
+      "DEFINE",
+      "MANAGEMENT",
+      "PLATFORM"
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LocoRag — Starting Up</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #1a1a2e; color: #e0e0e0;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+  }
+  .container {
+    text-align: center; padding: 2rem;
+    max-width: 480px; width: 100%;
+  }
+  .logo { font-size: 3rem; margin-bottom: 1rem; }
+  h1 { font-size: 1.4rem; margin-bottom: 0.5rem; color: #fff; }
+  .subtitle { color: #888; font-size: 0.9rem; margin-bottom: 2rem; }
+  .progress-outer {
+    background: #2a2a4a; border-radius: 8px; overflow: hidden;
+    height: 8px; margin-bottom: 1rem;
+  }
+  .progress-inner {
+    background: linear-gradient(90deg, #4e8cff, #6c63ff);
+    height: 100%; width: 0%; border-radius: 8px;
+    transition: width 0.5s ease;
+  }
+  .status { color: #aaa; font-size: 0.85rem; min-height: 1.5em; }
+  .file-info { color: #666; font-size: 0.8rem; margin-top: 0.5rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="logo">🤖</div>
+  <h1>LocoRag</h1>
+  <p class="subtitle">Initializing — please wait...</p>
+  <div class="progress-outer">
+    <div class="progress-inner" id="progressBar"></div>
+  </div>
+  <div class="status" id="statusText">Connecting to services...</div>
+  <div class="file-info" id="fileInfo"></div>
+</div>
+<script>
+(function() {
+  const bar = document.getElementById('progressBar');
+  const status = document.getElementById('statusText');
+  const fileInfo = document.getElementById('fileInfo');
+
+  function poll() {
+    fetch('/api/startup-status')
+      .then(r => r.json())
+      .then(d => {
+        if (d.ready) {
+          bar.style.width = '100%';
+          status.textContent = 'Ready! Redirecting...';
+          setTimeout(() => window.location.reload(), 500);
+          return;
+        }
+        const phase = d.phase || 'initializing';
+        const ing = d.ingestion || {};
+        const done = ing.files_done || 0;
+        const total = ing.files_total || 1;
+        const chunks = ing.chunks_processed || 0;
+        const current = ing.current_file || '';
+
+        let pct = 5;
+        if (phase === 'llm' || phase === 'starting') {
+          status.textContent = 'Waiting for LLM server...';
+          pct = 5;
+        } else if (phase === 'chroma') {
+          status.textContent = 'Initializing database...';
+          pct = 10;
+        } else if (phase === 'ingesting') {
+          pct = 15 + Math.round((done / Math.max(total, 1)) * 80);
+          status.textContent = `Indexing documents (${done}/${total})...`;
+          if (current) fileInfo.textContent = current;
+        } else if (phase === 'warmup') {
+          status.textContent = 'Warming up models...';
+          pct = 95;
+        } else if (phase === 'ready') {
+          pct = 100;
+          status.textContent = 'Ready! Redirecting...';
+          setTimeout(() => window.location.reload(), 500);
+          return;
+        }
+
+        bar.style.width = pct + '%';
+        if (chunks > 0) {
+          const mins = Math.floor(elapsed / 60);
+          const secs = Math.round(elapsed % 60);
+          const time = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+          fileInfo.textContent = `${chunks} chunks processed · ${time} elapsed`;
+        }
+        setTimeout(poll, 2000);
+      })
+      .catch(() => {
+        status.textContent = 'Waiting for server...';
+        setTimeout(poll, 3000);
+      });
+  }
+  poll();
+})();
+</script>
+</body>
+</html>

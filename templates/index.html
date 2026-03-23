@@ -1,0 +1,2671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LocoRag</title>
+    <style>
+        :root {
+            --primary: #0054a6;
+            --primary-light: #e8f0fe;
+            --primary-dark: #003366;
+            --bg: #f5f7fa;
+            --white: #ffffff;
+            --gray-100: #f0f2f5;
+            --gray-200: #e4e6ea;
+            --gray-400: #8d949e;
+            --gray-600: #606770;
+            --gray-800: #1c1e21;
+            --shadow: 0 2px 12px rgba(0,0,0,0.08);
+            --radius: 12px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg); height: 100vh;
+            display: flex; flex-direction: column;
+        }
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white; padding: 16px 24px;
+            display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 10;
+        }
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .header-logo { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+        .header-subtitle { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .status-badge {
+            display: flex; align-items: center; gap: 6px; font-size: 12px;
+            background: rgba(255,255,255,0.15); padding: 6px 12px; border-radius: 20px;
+        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+        .status-dot.offline { background: #f87171; }
+        .status-dot.loading { background: #fbbf24; animation: pulse 1s infinite; }
+        @keyframes pulse { 50% { opacity: 0.5; } }
+
+        .main-wrapper { flex: 1; display: flex; overflow: hidden; }
+        .chat-area {
+            flex: 1; display: flex; flex-direction: column;
+            min-width: 0; transition: flex 0.3s ease;
+        }
+        .chat-container {
+            flex: 1; overflow-y: auto; padding: 24px;
+            display: flex; flex-direction: column; gap: 16px;
+        }
+        .welcome-msg { text-align: center; padding: 48px 24px; color: var(--gray-600); }
+        .welcome-msg h2 { font-size: 22px; color: var(--gray-800); margin-bottom: 8px; }
+        .welcome-msg p { font-size: 14px; max-width: 500px; margin: 0 auto 16px; }
+        .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+        .suggestion {
+            background: var(--white); border: 1px solid var(--gray-200);
+            padding: 8px 16px; border-radius: 20px; font-size: 13px;
+            color: var(--primary); cursor: pointer; transition: all 0.2s;
+        }
+        .suggestion:hover { background: var(--primary-light); border-color: var(--primary); }
+
+        .message {
+            display: flex; gap: 10px; max-width: 800px; width: 100%;
+            margin: 0 auto; animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+        .message.user { flex-direction: row-reverse; }
+        .message-avatar {
+            width: 36px; height: 36px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; flex-shrink: 0;
+        }
+        .message.bot .message-avatar { background: var(--primary); color: white; }
+        .message.user .message-avatar { background: var(--gray-200); color: var(--gray-600); }
+        .message-bubble {
+            padding: 12px 16px; border-radius: var(--radius);
+            font-size: 14px; line-height: 1.6; max-width: 85%;
+        }
+        .message.bot .message-bubble { background: var(--white); color: var(--gray-800); box-shadow: var(--shadow); }
+        .message.user .message-bubble { background: var(--primary); color: white; }
+
+        .message-bubble pre {
+            background: #1e1e2e; color: #cdd6f4; padding: 12px 16px;
+            border-radius: 8px; overflow-x: auto; margin: 8px 0;
+            font-family: 'Courier New', Courier, monospace; font-size: 13px;
+            line-height: 1.5; position: relative;
+        }
+        .message-bubble pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+        .message-bubble code {
+            background: var(--gray-100); padding: 1px 5px; border-radius: 3px;
+            font-size: 13px; font-family: 'Courier New', Courier, monospace;
+        }
+        .copy-btn {
+            position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,0.15);
+            border: none; color: #cdd6f4; padding: 4px 8px; border-radius: 4px;
+            font-size: 11px; cursor: pointer; opacity: 0.7; transition: opacity 0.2s;
+        }
+        .copy-btn:hover { opacity: 1; }
+
+        .sources-toggle {
+            background: none; border: none; color: var(--primary);
+            font-size: 12px; cursor: pointer; padding: 4px 0; margin-top: 8px;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .sources-toggle:hover { text-decoration: underline; }
+        .sources-list {
+            display: none; margin-top: 8px; font-size: 12px; color: var(--gray-600);
+            border-top: 1px solid var(--gray-200); padding-top: 8px;
+        }
+        .sources-list.open { display: block; }
+        .source-item { padding: 4px 0; border-bottom: 1px solid var(--gray-100); }
+        .source-name { font-weight: 600; color: var(--gray-800); }
+        .source-page-link {
+            color: var(--primary); cursor: pointer; text-decoration: underline;
+            font-size: 11px; margin-left: 4px;
+        }
+        .source-page-link:hover { color: var(--primary-dark); }
+
+        .intent-badge {
+            display: inline-block; font-size: 10px; padding: 2px 8px;
+            border-radius: 10px; margin-bottom: 6px; font-weight: 500;
+        }
+        .intent-badge.chat { background: #dcfce7; color: #166534; }
+        .intent-badge.document { background: #dbeafe; color: #1e40af; }
+
+        .queue-notice {
+            display: flex; align-items: center; gap: 8px;
+            background: #fef3c7; color: #92400e; font-size: 13px;
+            padding: 8px 12px; border-radius: 8px; margin-bottom: 8px;
+        }
+        .queue-notice .spinner {
+            width: 14px; height: 14px; border: 2px solid #92400e;
+            border-top-color: transparent; border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .typing-indicator { display: flex; gap: 4px; padding: 4px 0; }
+        .typing-indicator span {
+            width: 6px; height: 6px; background: var(--gray-400);
+            border-radius: 50%; animation: typing 1.4s infinite;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
+
+        .input-area { background: var(--white); border-top: 1px solid var(--gray-200); padding: 16px 24px; }
+        .input-wrapper { max-width: 800px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+        .input-wrapper textarea {
+            flex: 1; border: 2px solid var(--gray-200); border-radius: var(--radius);
+            padding: 12px 16px; font-size: 14px; font-family: inherit; resize: none;
+            outline: none; transition: border-color 0.2s; min-height: 46px; max-height: 120px;
+        }
+        .input-wrapper textarea:focus { border-color: var(--primary); }
+        .send-btn {
+            background: var(--primary); color: white; border: none;
+            border-radius: var(--radius); width: 46px; height: 46px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s; flex-shrink: 0;
+        }
+        .send-btn:hover { background: var(--primary-dark); }
+        .send-btn:disabled { background: var(--gray-400); cursor: not-allowed; }
+        .send-btn svg { width: 20px; height: 20px; }
+        .footer-note { text-align: center; font-size: 11px; color: var(--gray-400); padding: 4px; }
+        .clear-btn {
+            background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+            color: white; padding: 6px 12px; border-radius: 20px; font-size: 12px;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .clear-btn:hover { background: rgba(255,255,255,0.25); }
+
+        .status-msg {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 13px; color: var(--gray-600); padding: 4px 0;
+            animation: fadeIn 0.3s ease;
+        }
+        .status-msg .spinner {
+            width: 14px; height: 14px; border: 2px solid var(--primary);
+            border-top-color: transparent; border-radius: 50%;
+            animation: spin 0.8s linear infinite; flex-shrink: 0;
+        }
+
+        .thinking-section { margin: 6px 0; display: block; }
+        .thinking-toggle {
+            background: none; border: 1px solid var(--primary);
+            color: var(--primary); font-size: 12px; cursor: pointer;
+            padding: 4px 10px; border-radius: 16px;
+            display: inline-flex; align-items: center; gap: 4px;
+            transition: all 0.2s;
+        }
+        .thinking-toggle:hover { background: rgba(0,82,155,0.08); }
+        .thinking-toggle .arrow { transition: transform 0.2s; display: inline-block; font-size: 10px; }
+        .thinking-toggle.open .arrow { transform: rotate(90deg); }
+        .thinking-content {
+            display: none; margin-top: 6px; padding: 10px 14px;
+            background: #f0f4fa; border-left: 3px solid var(--primary);
+            border-radius: 0 8px 8px 0; font-size: 12px; color: var(--gray-600);
+            line-height: 1.5; max-height: 300px; overflow-y: auto;
+            white-space: pre-wrap; word-break: break-word;
+        }
+        .thinking-content.open { display: block; }
+
+        .deep-search-notice {
+            display: flex; align-items: center; gap: 8px;
+            background: #eff6ff; color: #1e40af; font-size: 13px;
+            padding: 8px 12px; border-radius: 8px; margin: 8px 0;
+            border: 1px solid #bfdbfe;
+        }
+        .deep-search-notice .spinner {
+            width: 14px; height: 14px; border: 2px solid #1e40af;
+            border-top-color: transparent; border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        /* ── PDF Viewer Panel ── */
+        .pdf-panel {
+            width: 0; overflow: hidden;
+            transition: width 0.3s ease;
+            border-left: 2px solid var(--gray-200);
+            display: flex; flex-direction: column;
+            background: var(--gray-100);
+        }
+        .pdf-panel.open { width: 50vw; min-width: 400px; }
+        .pdf-panel.minimized {
+            width: 36px; min-width: 36px; overflow: visible;
+            border-left: 2px solid var(--gray-200);
+            cursor: pointer;
+        }
+        .pdf-panel.minimized .pdf-panel-header {
+            writing-mode: vertical-rl; text-orientation: mixed;
+            padding: 12px 6px; align-items: center; justify-content: flex-start;
+            gap: 8px; height: 100%;
+        }
+        .pdf-panel.minimized .pdf-page-nav,
+        .pdf-panel.minimized .pdf-panel-title { display: none; }
+        .pdf-panel.minimized iframe { display: none; }
+
+        .pdf-panel-header {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 16px;
+            background: var(--white);
+            border-bottom: 1px solid var(--gray-200);
+            flex-shrink: 0;
+        }
+        .pdf-panel-title {
+            flex: 1; font-size: 13px; font-weight: 600;
+            color: var(--gray-800); white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .pdf-page-nav {
+            display: flex; gap: 4px; align-items: center;
+            flex-shrink: 0; flex-wrap: wrap; max-width: 60%;
+        }
+        .pdf-page-btn {
+            background: var(--primary-light); border: 1px solid var(--primary);
+            color: var(--primary); padding: 3px 10px; border-radius: 12px;
+            font-size: 11px; cursor: pointer; transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .pdf-page-btn:hover, .pdf-page-btn.active {
+            background: var(--primary); color: white;
+        }
+        .pdf-file-btn {
+            background: var(--gray-100); border: 1px solid var(--gray-400);
+            color: var(--gray-600); padding: 3px 10px; border-radius: 12px;
+            font-size: 11px; cursor: pointer; transition: all 0.2s;
+            white-space: nowrap; max-width: 150px;
+            overflow: hidden; text-overflow: ellipsis;
+        }
+        .pdf-file-btn:hover, .pdf-file-btn.active {
+            background: var(--primary); color: white; border-color: var(--primary);
+        }
+        .pdf-close-btn {
+            background: none; border: none; font-size: 22px;
+            color: var(--gray-400); cursor: pointer; padding: 0 4px;
+            line-height: 1; transition: color 0.2s; flex-shrink: 0;
+        }
+        .pdf-close-btn:hover { color: var(--gray-800); }
+        .pdf-viewer {
+            flex: 1; border: none; width: 100%;
+            background: var(--gray-100);
+        }
+        /* ── Popup Modal ── */
+        .popup-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000; animation: fadeIn 0.3s ease;
+        }
+        .popup-modal {
+            background: var(--white); border-radius: 16px; padding: 32px;
+            max-width: 460px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+            text-align: center; animation: popIn 0.3s ease;
+        }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .popup-modal h2 { font-size: 20px; color: var(--gray-800); margin-bottom: 12px; }
+        .popup-modal p { font-size: 14px; color: var(--gray-600); line-height: 1.6; margin-bottom: 20px; }
+        .popup-modal .popup-btn {
+            background: var(--primary); color: white; border: none;
+            padding: 10px 28px; border-radius: 24px; font-size: 14px;
+            cursor: pointer; transition: background 0.2s; font-weight: 600;
+        }
+        .popup-modal .popup-btn:hover { background: var(--primary-dark); }
+        .popup-signature {
+            margin-top: 18px; font-size: 11px; color: var(--gray-400);
+        }
+
+        /* ── Footer Signature ── */
+        .app-footer-signature {
+            text-align: center; font-size: 11px; color: var(--gray-400);
+            padding: 4px 0 8px; background: var(--white);
+            border-top: 1px solid var(--gray-100);
+        }
+        /* ── Chat History Sidebar ── */
+        .hamburger-btn {
+            background: none; border: none; color: white;
+            font-size: 22px; cursor: pointer; padding: 4px 8px;
+            border-radius: 6px; transition: background 0.2s; line-height: 1;
+        }
+        .hamburger-btn:hover { background: rgba(255,255,255,0.15); }
+        .sidebar {
+            width: 0; overflow: hidden; background: var(--gray-800);
+            display: flex; flex-direction: column; transition: width 0.3s ease;
+            flex-shrink: 0; position: relative; z-index: 20;
+        }
+        .sidebar.open { width: 260px; min-width: 260px; }
+        .sidebar-header {
+            padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;
+        }
+        .sidebar-new-chat {
+            width: 100%; padding: 10px 16px; background: var(--primary);
+            color: white; border: none; border-radius: 8px; font-size: 13px;
+            cursor: pointer; font-weight: 600; transition: background 0.2s;
+        }
+        .sidebar-new-chat:hover { background: var(--primary-dark); }
+        .sidebar-list { flex: 1; overflow-y: auto; padding: 8px; }
+        .sidebar-item {
+            padding: 10px 12px; border-radius: 8px; cursor: pointer;
+            color: rgba(255,255,255,0.75); font-size: 13px;
+            transition: background 0.2s; position: relative; margin-bottom: 2px;
+        }
+        .sidebar-item:hover { background: rgba(255,255,255,0.08); color: white; }
+        .sidebar-item.active { background: rgba(255,255,255,0.12); color: white; }
+        .sidebar-item-title {
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 24px;
+        }
+        .sidebar-item-date { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+        .sidebar-item-delete {
+            position: absolute; top: 8px; right: 6px; background: none;
+            border: none; color: rgba(255,255,255,0.3); font-size: 18px;
+            cursor: pointer; padding: 0 4px; line-height: 1;
+            opacity: 0; transition: opacity 0.2s;
+        }
+        .sidebar-item:hover .sidebar-item-delete { opacity: 1; }
+        .sidebar-item-delete:hover { color: #f87171; }
+        .sidebar-empty {
+            text-align: center; color: rgba(255,255,255,0.3);
+            padding: 24px 12px; font-size: 13px;
+        }
+        .sidebar-footer {
+            padding: 12px; border-top: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;
+        }
+        .sidebar-delete-all {
+            width: 100%; padding: 8px; background: none;
+            border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.5);
+            border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s;
+        }
+        .sidebar-delete-all:hover { border-color: #f87171; color: #f87171; }
+        .sidebar-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 15;
+        }
+        .sidebar-overlay.open { display: block; }
+
+        /* ── Header Icon Button ── */
+        .header-icon-btn {
+            background: rgba(255,255,255,0.15); border: none; color: white;
+            width: 34px; height: 34px; border-radius: 50%; font-size: 18px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s;
+        }
+        .header-icon-btn:hover { background: rgba(255,255,255,0.25); }
+
+        /* ── Settings Panel ── */
+        .settings-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100;
+        }
+        .settings-overlay.open { display: block; }
+        .settings-panel {
+            position: fixed; top: 0; right: -420px; width: 400px; height: 100%;
+            background: var(--white); box-shadow: -4px 0 24px rgba(0,0,0,0.15);
+            z-index: 101; display: flex; flex-direction: column;
+            transition: right 0.3s ease;
+        }
+        .settings-panel.open { right: 0; }
+        .settings-panel-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 20px; border-bottom: 1px solid var(--gray-200); flex-shrink: 0;
+        }
+        .settings-panel-header h3 { font-size: 16px; color: var(--gray-800); margin: 0; }
+        .settings-close-btn {
+            background: none; border: none; font-size: 22px; color: var(--gray-400);
+            cursor: pointer; padding: 0 4px; line-height: 1;
+        }
+        .settings-close-btn:hover { color: var(--gray-800); }
+        .settings-tabs {
+            display: flex; overflow-x: auto; border-bottom: 2px solid var(--gray-200);
+            flex-shrink: 0; padding: 0 12px; -webkit-overflow-scrolling: touch;
+        }
+        .settings-tab-btn {
+            background: none; border: none; padding: 10px 14px; font-size: 12px;
+            color: var(--gray-600); cursor: pointer; white-space: nowrap;
+            border-bottom: 2px solid transparent; margin-bottom: -2px;
+            transition: all 0.2s; font-weight: 500;
+        }
+        .settings-tab-btn:hover { color: var(--primary); }
+        .settings-tab-btn.active {
+            color: var(--primary); border-bottom-color: var(--primary); font-weight: 600;
+        }
+        .settings-tab-content {
+            display: none; flex: 1; overflow-y: auto; padding: 20px;
+        }
+        .settings-tab-content.active { display: block; }
+        .settings-section {
+            margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--gray-100);
+        }
+        .settings-section:last-child { border-bottom: none; }
+        .settings-section h4 { font-size: 14px; color: var(--gray-800); margin-bottom: 10px; }
+        .settings-section p {
+            font-size: 12px; color: var(--gray-600); margin-bottom: 8px; line-height: 1.5;
+        }
+        .settings-label {
+            display: block; font-size: 12px; color: var(--gray-600);
+            margin-bottom: 4px; font-weight: 500;
+        }
+        .settings-input {
+            width: 100%; padding: 8px 12px; border: 1px solid var(--gray-200);
+            border-radius: 8px; font-size: 13px; outline: none;
+            transition: border-color 0.2s; font-family: inherit;
+        }
+        .settings-input:focus { border-color: var(--primary); }
+        .settings-select {
+            width: 100%; padding: 8px 12px; border: 1px solid var(--gray-200);
+            border-radius: 8px; font-size: 13px; outline: none; background: white;
+            font-family: inherit;
+        }
+        .settings-btn {
+            padding: 8px 16px; border: none; border-radius: 8px;
+            font-size: 13px; cursor: pointer; font-weight: 500;
+            transition: all 0.2s; font-family: inherit;
+        }
+        .settings-btn-primary { background: var(--primary); color: white; }
+        .settings-btn-primary:hover { background: var(--primary-dark); }
+        .settings-btn-secondary {
+            background: var(--gray-100); color: var(--gray-600); border: 1px solid var(--gray-200);
+        }
+        .settings-btn-secondary:hover { background: var(--gray-200); }
+        .settings-btn-danger {
+            background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;
+        }
+        .settings-btn-danger:hover { background: #fee2e2; }
+        .settings-btn-group { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        .settings-toggle-group {
+            display: flex; gap: 2px; background: var(--gray-100);
+            border-radius: 8px; padding: 2px; margin-bottom: 12px;
+        }
+        .settings-toggle-opt {
+            flex: 1; padding: 8px 12px; border: none; border-radius: 6px;
+            font-size: 13px; cursor: pointer; background: transparent;
+            color: var(--gray-600); transition: all 0.2s; font-weight: 500;
+            text-align: center;
+        }
+        .settings-toggle-opt.active { background: var(--primary); color: white; }
+        .settings-status {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 12px; padding: 6px 10px; border-radius: 6px; margin-top: 8px;
+        }
+        .settings-status.success { background: #dcfce7; color: #166534; }
+        .settings-status.error { background: #fef2f2; color: #dc2626; }
+        .settings-status.info { background: #dbeafe; color: #1e40af; }
+
+        /* ── Upload Area ── */
+        .upload-area {
+            border: 2px dashed var(--gray-200); border-radius: 12px;
+            padding: 24px; text-align: center; cursor: pointer;
+            transition: all 0.2s; margin-bottom: 12px;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: var(--primary); background: var(--primary-light);
+        }
+        .upload-area p { font-size: 13px; color: var(--gray-600); margin: 0; }
+        .upload-area input[type="file"] { display: none; }
+        .upload-list { margin-top: 8px; }
+        .upload-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 10px; background: var(--gray-100); border-radius: 6px;
+            font-size: 12px; margin-bottom: 4px;
+        }
+        .upload-item-name {
+            flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .upload-item-delete {
+            background: none; border: none; color: var(--gray-400);
+            cursor: pointer; font-size: 16px; padding: 0 4px;
+        }
+        .upload-item-delete:hover { color: #dc2626; }
+
+        /* ── Document Checklist ── */
+        .doc-checklist { max-height: 300px; overflow-y: auto; }
+        .doc-check-item {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 0; font-size: 13px; color: var(--gray-800); cursor: pointer;
+        }
+        .doc-check-item input[type="checkbox"] { accent-color: var(--primary); }
+
+        /* ── Copilot OAuth ── */
+        .copilot-code-box {
+            background: var(--gray-100); border-radius: 8px; padding: 16px;
+            text-align: center; margin: 8px 0;
+        }
+        .copilot-code-box p { font-size: 13px; color: var(--gray-600); margin: 4px 0 8px; text-align: left; }
+        .copilot-code-box .copilot-hint { font-size: 11px; color: var(--gray-400); margin-top: 12px; font-style: italic; }
+        .copilot-user-code {
+            display: flex; align-items: center; justify-content: center; gap: 12px;
+            font-size: 28px; font-weight: 700; letter-spacing: 4px;
+            color: var(--gray-800); font-family: 'Courier New', monospace;
+            background: white; border: 2px dashed var(--primary); border-radius: 8px;
+            padding: 12px 16px; margin: 8px 0 12px;
+        }
+        .copilot-copy-btn {
+            font-size: 12px; padding: 4px 10px; border: 1px solid var(--gray-200);
+            background: white; border-radius: 6px; cursor: pointer; letter-spacing: 0;
+            font-weight: 400; font-family: inherit;
+        }
+        .copilot-copy-btn:hover { background: var(--gray-100); }
+        .copilot-auth-link {
+            display: inline-block; background: var(--primary); color: white;
+            padding: 8px 16px; border-radius: 8px; text-decoration: none;
+            font-size: 14px; font-weight: 500; margin: 4px 0;
+        }
+        .copilot-auth-link:hover { background: var(--primary-dark); }
+
+        /* ── LLM Source Selector ── */
+        .llm-source-selector { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+        .llm-source-option {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; border: 1px solid var(--gray-200); border-radius: 8px;
+            cursor: pointer; transition: all 0.15s ease;
+        }
+        .llm-source-option:hover { border-color: var(--primary); background: var(--primary-light); }
+        .llm-source-option:has(input:checked) { border-color: var(--primary); background: var(--primary-light); }
+        .llm-source-option input[type="radio"] { accent-color: var(--primary); width: 16px; height: 16px; margin: 0; }
+        .llm-source-option input:disabled ~ .llm-source-label { opacity: 0.5; }
+        .llm-source-option:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+        .llm-source-label { font-size: 13px; color: var(--gray-800); }
+        .llm-source-label small { color: var(--gray-400); display: block; font-size: 11px; margin-top: 1px; }
+
+        /* ── Active Mode Indicator ── */
+        .active-mode-indicator {
+            display: flex; align-items: center; gap: 8px;
+            background: var(--primary-light); border: 1px solid var(--primary);
+            border-radius: 8px; padding: 10px 12px; margin-top: 12px;
+            font-size: 13px; color: var(--primary-dark);
+        }
+
+        /* ── Stop Button ── */
+        .send-btn.stop-active { background: #dc2626; }
+        .send-btn.stop-active:hover { background: #b91c1c; }
+        .send-btn.stop-active:disabled { background: #dc2626; cursor: pointer; }
+
+        /* ── Progress Bar ── */
+        .progress-bar-container {
+            width: 100%; background: var(--gray-200); border-radius: 4px;
+            height: 8px; margin-top: 8px; overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%; background: var(--primary); border-radius: 4px;
+            transition: width 0.3s ease; width: 0%;
+        }
+
+        /* ── Mobile Responsive ── */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed; top: 0; left: -260px; height: 100%;
+                z-index: 25; transition: left 0.3s ease; width: 260px;
+            }
+            .sidebar.open { left: 0; width: 260px; min-width: 260px; }
+            .settings-panel { width: 100%; right: -100%; }
+            .settings-panel.open { right: 0; }
+            .pdf-panel.open {
+                width: 100vw; min-width: unset; position: fixed;
+                top: 0; left: 0; height: 100vh; z-index: 50;
+            }
+        }
+        @media (min-width: 769px) {
+            .sidebar-overlay { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleSidebar()" title="Chat history">☰</button>
+            <div>
+                <div class="header-logo" id="headerLogo">LocoRag</div>
+                <div class="header-subtitle" id="headerSubtitle">Documentation Assistant</div>
+            </div>
+        </div>
+        <div class="header-right">
+            <button class="header-icon-btn" id="settingsBtn" onclick="toggleSettings()" title="Settings">⚙️</button>
+            <button class="clear-btn" onclick="clearChat()" title="Clear conversation">&#x1f5d1;&#xfe0f; Clear</button>
+            <div class="status-badge">
+                <div class="status-dot loading" id="statusDot"></div>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <div class="main-wrapper">
+        <!-- Chat History Sidebar -->
+        <div class="sidebar" id="chatSidebar">
+            <div class="sidebar-header">
+                <button class="sidebar-new-chat" onclick="newChat()">+ New Chat</button>
+            </div>
+            <div class="sidebar-list" id="sidebarList"></div>
+            <div class="sidebar-footer">
+                <button class="sidebar-delete-all" onclick="deleteAllHistory()">🗑️ Delete All History</button>
+            </div>
+        </div>
+        <div class="chat-area">
+            <div class="chat-container" id="chatContainer">
+                <div class="welcome-msg" id="welcomeMsg">
+                    <h2 id="welcomeTitle">&#x1f44b; Welcome to LocoRag</h2>
+                    <p id="welcomeText">Ask me anything about your documents. I can search through PDFs, JIRA exports, and more.</p>
+                    <div class="suggestions">
+                        <button class="suggestion" onclick="askSuggestion(this)">What can you help me with?</button>
+                        <button class="suggestion" onclick="askSuggestion(this)">How do I search for a topic?</button>
+                        <button class="suggestion" onclick="askSuggestion(this)">What documents are available?</button>
+                        <button class="suggestion" onclick="askSuggestion(this)">Show me an example query</button>
+                    </div>
+                </div>
+            </div>
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <textarea id="messageInput" placeholder="Ask a question about your documents..." rows="1"
+                              onkeydown="handleKeyDown(event)" oninput="autoResize(this)"></textarea>
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="footer-note">Answers based on indexed documentation</div>
+            </div>
+            <div class="app-footer-signature">Made with ❤️ by Sebastian</div>
+        </div>
+
+        <div class="pdf-panel" id="pdfPanel">
+            <div class="pdf-panel-header">
+                <span class="pdf-panel-title" id="pdfTitle">Document Viewer</span>
+                <div class="pdf-page-nav" id="pdfFileNav"></div>
+                <button class="pdf-close-btn" id="pdfToggleBtn" onclick="togglePdfPanel()" title="Minimize viewer">◀</button>
+            </div>
+            <div id="pdfPageRow" style="display:none; padding:2px 12px 4px; background:var(--gray-100); border-bottom:1px solid var(--gray-300); gap:4px; flex-wrap:wrap; align-items:center;">
+            </div>
+            <iframe id="pdfViewer" class="pdf-viewer"></iframe>
+            <div id="jiraViewer" class="pdf-viewer" style="display:none; overflow-y:auto; padding:16px; font-family:system-ui,-apple-system,sans-serif; font-size:13px; background:#fff; color:#222;"></div>
+        </div>
+    </div>
+
+    <!-- Settings Panel -->
+    <div class="settings-overlay" id="settingsOverlay" onclick="toggleSettings()"></div>
+    <div class="settings-panel" id="settingsPanel">
+        <div class="settings-panel-header">
+            <h3>⚙️ Settings</h3>
+            <button class="settings-close-btn" onclick="toggleSettings()">×</button>
+        </div>
+        <div class="settings-tabs">
+            <button class="settings-tab-btn active" data-tab="llm" onclick="switchSettingsTab('llm')">LLM</button>
+            <button class="settings-tab-btn" data-tab="context" onclick="switchSettingsTab('context')">Context</button>
+            <button class="settings-tab-btn" data-tab="documents" onclick="switchSettingsTab('documents')">Documents</button>
+            <button class="settings-tab-btn" data-tab="uploads" onclick="switchSettingsTab('uploads')">My Uploads</button>
+            <button class="settings-tab-btn" data-tab="admin" onclick="switchSettingsTab('admin')">Admin</button>
+            <button class="settings-tab-btn" data-tab="privacy" onclick="switchSettingsTab('privacy')">Data &amp; Privacy</button>
+        </div>
+
+        <!-- LLM Tab -->
+        <div class="settings-tab-content active" id="tab-llm">
+            <div class="settings-section">
+                <h4>LLM Source</h4>
+                <p>Choose which LLM to use for answers:</p>
+                <div class="llm-source-selector" id="llmSourceSelector">
+                    <label class="llm-source-option">
+                        <input type="radio" name="llmSource" value="local" onchange="setLlmSource('local')">
+                        <span class="llm-source-label">🖥️ Local LLM <small>(slow, private, no internet needed)</small></span>
+                    </label>
+                    <label class="llm-source-option">
+                        <input type="radio" name="llmSource" value="default_remote" onchange="setLlmSource('default_remote')">
+                        <span class="llm-source-label">☁️ Default Remote Server <small>(server-configured)</small></span>
+                    </label>
+                    <label class="llm-source-option" id="personalRemoteOption">
+                        <input type="radio" name="llmSource" value="personal_remote" onchange="setLlmSource('personal_remote')" disabled>
+                        <span class="llm-source-label">🔗 Personal Remote Server <small>(configure below)</small></span>
+                    </label>
+                    <label class="llm-source-option" id="copilotOption">
+                        <input type="radio" name="llmSource" value="copilot" onchange="setLlmSource('copilot')" disabled>
+                        <span class="llm-source-label">🐙 GitHub Copilot <small>(connect below)</small></span>
+                    </label>
+                </div>
+            </div>
+            <div class="settings-section">
+                <h4>Personal Remote Server</h4>
+                <p>Connect your own OpenAI-compatible server. Bypasses the global queue.</p>
+                <label class="settings-label">Server URL</label>
+                <input type="text" class="settings-input" id="personalRemoteUrl" placeholder="https://your-server/v1">
+                <label class="settings-label" style="margin-top:8px">API Key</label>
+                <input type="password" class="settings-input" id="personalRemoteKey" placeholder="Optional API key">
+                <div class="settings-btn-group">
+                    <button class="settings-btn settings-btn-secondary" onclick="testPersonalRemote()">Test Connection</button>
+                    <button class="settings-btn settings-btn-primary" onclick="savePersonalRemote()">Save</button>
+                </div>
+                <div id="personalRemoteStatus"></div>
+            </div>
+            <div class="settings-section">
+                <h4>GitHub Copilot</h4>
+                <p>Authenticate with your GitHub account to use Copilot as the LLM backend.</p>
+                <div id="copilotSection">
+                    <button class="settings-btn settings-btn-primary" onclick="connectCopilot()">🐙 Connect via GitHub Copilot</button>
+                </div>
+                <div id="copilotStatus"></div>
+            </div>
+            <div class="settings-section">
+                <h4>Active Mode</h4>
+                <div class="active-mode-indicator" id="activeModeIndicator">🖥️ Local LLM</div>
+            </div>
+        </div>
+
+        <!-- Context Tab -->
+        <div class="settings-tab-content" id="tab-context">
+            <div class="settings-section">
+                <h4>Chunk Threshold</h4>
+                <p>Controls how many document chunks are sent to the LLM for context.</p>
+                <select class="settings-select" id="chunkThresholdSelect" onchange="saveChunkThreshold()">
+                    <!-- Populated dynamically from config -->
+                </select>
+                <div id="chunkThresholdStatus" style="margin-top:8px"></div>
+            </div>
+        </div>
+
+        <!-- Documents Tab -->
+        <div class="settings-tab-content" id="tab-documents">
+            <div class="settings-section">
+                <h4>Indexed Documents</h4>
+                <p>Uncheck documents to exclude them from search results.</p>
+                <div class="settings-btn-group" style="margin-bottom:12px">
+                    <button class="settings-btn settings-btn-secondary" onclick="selectAllDocs(true)">Select All</button>
+                    <button class="settings-btn settings-btn-secondary" onclick="selectAllDocs(false)">Deselect All</button>
+                </div>
+                <div class="doc-checklist" id="docChecklist">
+                    <p style="color:var(--gray-400)">Loading documents...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- My Uploads Tab -->
+        <div class="settings-tab-content" id="tab-uploads">
+            <div class="settings-section">
+                <h4>Upload Documents</h4>
+                <p>Upload documents to add to your personal index (PDF, DOCX, XLSX, XML, images, etc.).</p>
+                <div class="upload-area" id="uploadArea" onclick="document.getElementById('uploadFileInput').click()">
+                    <p>📁 Drag &amp; drop files here, or click to browse</p>
+                    <p style="font-size:11px;color:var(--gray-400);margin-top:4px">Accepted: .pdf, .xml</p>
+                    <input type="file" id="uploadFileInput" accept=".pdf,.xml" multiple onchange="handleFileUpload(this.files)">
+                </div>
+                <div id="uploadProgress"></div>
+                <div class="upload-list" id="uploadList"></div>
+            </div>
+        </div>
+
+        <!-- Admin Tab -->
+        <div class="settings-tab-content" id="tab-admin">
+            <div class="settings-section" id="adminLoginSection">
+                <h4>Admin Access</h4>
+                <label class="settings-label">Password</label>
+                <input type="password" class="settings-input" id="adminPassword" placeholder="Enter admin password">
+                <div class="settings-btn-group">
+                    <button class="settings-btn settings-btn-primary" onclick="adminLogin()">Login</button>
+                </div>
+                <div id="adminLoginStatus"></div>
+            </div>
+            <div id="adminPanel" style="display:none">
+                <div class="settings-section">
+                    <h4>Admin Panel ✅</h4>
+                </div>
+                <div class="settings-section">
+                    <h4>Global Document Upload</h4>
+                    <div class="upload-area" id="adminUploadArea" onclick="document.getElementById('adminUploadInput').click()">
+                        <p>📁 Upload global documents</p>
+                        <p style="font-size:11px;color:var(--gray-400);margin-top:4px">Accepted: pdf, xml, docx, xlsx, pptx, csv, images, html, md, txt, json</p>
+                        <input type="file" id="adminUploadInput" multiple onchange="handleAdminUpload(this.files)">
+                    </div>
+                    <div id="adminUploadProgress"></div>
+                    <div class="upload-list" id="adminDocList"></div>
+                </div>
+                <div class="settings-section">
+                    <h4>Re-index Documents</h4>
+                    <button class="settings-btn settings-btn-primary" onclick="forceReindex()">🔄 Force Re-index</button>
+                    <div id="reindexProgress" style="margin-top:8px"></div>
+                </div>
+                <div class="settings-section">
+                    <h4>Document Tags</h4>
+                    <p style="font-size:12px;color:var(--gray-400);margin-bottom:8px">Edit auto-generated tags per document. Tags affect search relevance.</p>
+                    <button class="settings-btn settings-btn-primary" onclick="loadAdminTags()">📋 Load Tags</button>
+                    <button class="settings-btn" onclick="retagAllDocs()" style="margin-left:6px">🔄 Re-tag All (LLM)</button>
+                    <div id="retagStatus" style="margin-top:4px;font-size:11px"></div>
+                    <div id="adminTagEditor" style="margin-top:8px;max-height:300px;overflow-y:auto"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data & Privacy Tab -->
+        <div class="settings-tab-content" id="tab-privacy">
+            <div class="settings-section">
+                <h4>Data &amp; Privacy</h4>
+                <p style="color:#dc2626;font-weight:500">⚠️ These actions cannot be undone.</p>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+                    <button class="settings-btn settings-btn-danger" onclick="clearChatHistorySettings()">🗑️ Clear Chat History</button>
+                    <button class="settings-btn settings-btn-danger" onclick="clearAllSettings()">⚙️ Clear All Settings</button>
+                    <button class="settings-btn settings-btn-danger" onclick="deleteMyUploads()">📄 Delete My Uploaded Documents</button>
+                    <button class="settings-btn settings-btn-danger" onclick="resetEverything()">💣 Reset Everything</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Popup Modal (shown on first visit) -->
+    <div class="popup-overlay" id="popupOverlay" style="display:none">
+        <div class="popup-modal">
+            <h2 id="popupTitle"></h2>
+            <p id="popupText"></p>
+            <button class="popup-btn" id="popupBtn" onclick="dismissPopup()"></button>
+            <div class="popup-signature">Made with ❤️ by Sebastian</div>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chatContainer');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const welcomeMsg = document.getElementById('welcomeMsg');
+        const pdfPanel = document.getElementById('pdfPanel');
+        const pdfViewer = document.getElementById('pdfViewer');
+        const pdfTitle = document.getElementById('pdfTitle');
+        const pdfFileNav = document.getElementById('pdfFileNav');
+        const pdfPageRow = document.getElementById('pdfPageRow');
+        let isGenerating = false;
+        let conversationHistory = [];
+        let lastUsedChunks = [];  // chunks from the most recent expert response
+        let currentPdfRefs = [];
+        let useRemoteLlm = false;
+        let llmMode = 'local';
+        var pipelineLocal = {};
+        var pipelineRemote = {};
+        var chunkThresholds = {};
+        var jiraBaseUrl = '';
+
+        // Restore LLM source from localStorage
+        (function() {
+            var savedSource = localStorage.getItem('chatbot_llm_source');
+            if (savedSource && savedSource !== 'local') useRemoteLlm = true;
+        })();
+        let currentAbortController = null;
+        let currentConversationId = null;
+
+
+        function getCookie(name) {
+            var match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+            return match ? match[2] : null;
+        }
+        function setCookie(name, value, days) {
+            var d = new Date();
+            d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+            document.cookie = name + '=' + value + ';expires=' + d.toUTCString() + ';path=/';
+        }
+
+        var popupAction = 'close';
+
+        function dismissPopup() {
+            document.getElementById('popupOverlay').style.display = 'none';
+            setCookie('chatbot_popup_dismissed', '1', 365);
+            if (popupAction === 'settings_remote') {
+                // Open settings panel on the LLM tab
+                var panel = document.getElementById('settingsPanel');
+                if (!panel.classList.contains('open')) {
+                    toggleSettings();
+                }
+                switchSettingsTab('llm');
+            }
+        }
+
+        async function loadBranding() {
+            try {
+                var r = await fetch('api/config');
+                var cfg = await r.json();
+                var b = cfg.branding || {};
+
+                // LLM mode (keep existing logic)
+                llmMode = cfg.llm_mode || 'local';
+                pipelineLocal = cfg.pipeline_local || {};
+                pipelineRemote = cfg.pipeline_remote || {};
+                chunkThresholds = cfg.chunk_thresholds || {};
+                jiraBaseUrl = (cfg.jira && cfg.jira.base_url) || '';
+
+                // CSS custom properties
+                if (b.primary_color) document.documentElement.style.setProperty('--primary', b.primary_color);
+                if (b.primary_dark) document.documentElement.style.setProperty('--primary-dark', b.primary_dark);
+                if (b.primary_light) document.documentElement.style.setProperty('--primary-light', b.primary_light);
+
+                // Document title
+                if (b.app_name) document.title = b.app_name;
+
+                // Header
+                if (b.app_name) {
+                    var parts = b.app_name.split(' ');
+                    document.getElementById('headerLogo').textContent = parts[0] || '';
+                    document.getElementById('headerSubtitle').textContent = parts.slice(1).join(' ') || '';
+                }
+
+                // Welcome section
+                if (b.welcome_title) document.getElementById('welcomeTitle').textContent = '👋 ' + b.welcome_title;
+                if (b.welcome_text) document.getElementById('welcomeText').textContent = b.welcome_text;
+
+                // Input placeholder
+                if (b.input_placeholder) messageInput.placeholder = b.input_placeholder;
+
+                // Logo URL
+                if (b.logo_url) {
+                    var logo = document.getElementById('headerLogo');
+                    logo.innerHTML = '<img src="' + b.logo_url + '" alt="Logo" style="height:32px;vertical-align:middle">';
+                }
+
+                // Signature override
+                if (b.signature) {
+                    document.querySelectorAll('.popup-signature, .app-footer-signature').forEach(function(el) {
+                        el.textContent = b.signature;
+                    });
+                }
+
+                // Initial popup
+                var popup = cfg.popup || {};
+                if (popup.text && !getCookie('chatbot_popup_dismissed')) {
+                    popupAction = popup.button_action || 'close';
+                    var titleEl = document.getElementById('popupTitle');
+                    if (b.app_name) titleEl.textContent = b.app_name;
+                    document.getElementById('popupText').textContent = popup.text;
+                    document.getElementById('popupBtn').textContent = popup.button_text || 'OK';
+                    document.getElementById('popupOverlay').style.display = 'flex';
+                }
+            } catch(e) {
+                console.warn('Failed to load branding config:', e);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadBranding);
+
+        function setLlmMode(mode) {
+            useRemoteLlm = (mode === 'remote');
+        }
+
+        async function checkHealth() {
+            try {
+                const r = await fetch('api/health');
+                const data = await r.json();
+                var isOnline = false;
+                if (data.llm_mode === 'remote') {
+                    isOnline = data.llm_remote === 'ok';
+                } else {
+                    isOnline = data.llm_server === 'ok';
+                }
+                if (isOnline) {
+                    statusDot.className = 'status-dot';
+                    let text = 'Online \u00b7 ' + data.documents_indexed + ' chunks';
+                    if (data.llm_mode === 'both' && data.llm_remote === 'ok') {
+                        text += ' \u00b7 remote \u2714';
+                    } else if (data.llm_mode === 'both' && data.llm_remote !== 'ok') {
+                        text += ' \u00b7 remote \u2718';
+                    }
+                    if (data.active_requests > 0) {
+                        text += ' \u00b7 ' + data.active_requests + ' active';
+                        if (data.queued_requests > 0) text += ' + ' + data.queued_requests + ' queued';
+                    }
+                    statusText.textContent = text;
+                } else {
+                    statusDot.className = 'status-dot offline';
+                    statusText.textContent = 'LLM server offline';
+                }
+            } catch(e) {
+                statusDot.className = 'status-dot offline';
+                statusText.textContent = 'Server unreachable';
+            }
+        }
+        checkHealth();
+        setInterval(checkHealth, 10000);
+
+        function clearChat() {
+            saveCurrentConversation();
+            currentConversationId = generateId();
+            conversationHistory = [];
+            lastUsedChunks = [];
+            chatContainer.innerHTML = '';
+            chatContainer.appendChild(welcomeMsg);
+            welcomeMsg.style.display = '';
+            closePdfPanel();
+            renderSidebar();
+        }
+        function askSuggestion(el) { messageInput.value = el.textContent; sendMessage(); }
+        function handleKeyDown(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+        function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
+        function scrollToBottom() { chatContainer.scrollTop = chatContainer.scrollHeight; }
+
+        /* PDF Panel */
+        function openPdfPage(file, page, customUrl) {
+            pdfPanel.classList.remove('minimized');
+            pdfPanel.classList.add('open');
+            pdfMinimized = false;
+            var btn = document.getElementById('pdfToggleBtn');
+            if (btn) { btn.textContent = '◀'; btn.title = 'Minimize viewer'; }
+            // Switch to PDF iframe, hide JIRA viewer and text/image viewers
+            var jiraViewer = document.getElementById('jiraViewer');
+            if (jiraViewer) jiraViewer.style.display = 'none';
+            var textViewer = document.getElementById('textViewer');
+            if (textViewer) textViewer.style.display = 'none';
+            var imgViewer = document.getElementById('imageViewer');
+            if (imgViewer) imgViewer.style.display = 'none';
+            pdfViewer.style.display = '';
+            var cleanName = file.replace(/ \(\d+\)/g, '').replace('.pdf', '');
+            pdfTitle.textContent = cleanName + ' \u2014 Page ' + page;
+            var baseUrl = customUrl || ('api/pdf/' + encodeURIComponent(file));
+            var newSrc = baseUrl + '#page=' + page;
+            if (pdfViewer.src && pdfViewer.src.split('#')[0].endsWith(encodeURIComponent(file))) {
+                pdfViewer.src = '';
+                setTimeout(function() { pdfViewer.src = newSrc; }, 50);
+            } else {
+                pdfViewer.src = newSrc;
+            }
+            // Highlight active page button
+            pdfPageRow.querySelectorAll('.pdf-page-btn').forEach(function(b) {
+                b.classList.toggle('active',
+                    b.dataset.file === file && b.dataset.page === String(page));
+            });
+            // Highlight active file button
+            pdfFileNav.querySelectorAll('.pdf-file-btn').forEach(function(b) {
+                b.classList.toggle('active', b.dataset.file === file);
+            });
+        }
+
+        var pdfMinimized = false;
+
+        function togglePdfPanel() {
+            var btn = document.getElementById('pdfToggleBtn');
+            if (pdfMinimized) {
+                // Restore
+                pdfPanel.classList.add('open');
+                pdfPanel.classList.remove('minimized');
+                btn.textContent = '◀';
+                btn.title = 'Minimize viewer';
+                pdfMinimized = false;
+            } else {
+                // Minimize (collapse but keep state)
+                pdfPanel.classList.remove('open');
+                pdfPanel.classList.add('minimized');
+                btn.textContent = '▶';
+                btn.title = 'Restore viewer';
+                pdfMinimized = true;
+            }
+        }
+
+        function closePdfPanel() {
+            pdfPanel.classList.remove('open');
+            pdfPanel.classList.remove('minimized');
+            pdfViewer.src = '';
+            pdfFileNav.innerHTML = '';
+            pdfPageRow.innerHTML = '';
+            pdfPageRow.style.display = 'none';
+            currentPdfRefs = [];
+            pdfMinimized = false;
+        }
+
+        function buildPdfNav(pdfRefs) {
+            currentPdfRefs = pdfRefs;
+            pdfFileNav.innerHTML = '';
+            pdfPageRow.innerHTML = '';
+            if (pdfRefs.length === 1) {
+                // Single file: no file tabs, just show pages in page row
+                var ref = pdfRefs[0];
+                showFilePages(ref);
+            } else {
+                pdfRefs.forEach(function(ref) {
+                    var shortName = ref.file.replace(/ \(\d+\)/g, '').replace('.pdf', '');
+                    var label = shortName.length > 20 ? shortName.substring(0, 18) + '\u2026' : shortName;
+                    var fileBtn = document.createElement('button');
+                    fileBtn.className = 'pdf-file-btn';
+                    fileBtn.textContent = label;
+                    fileBtn.title = ref.file;
+                    fileBtn.dataset.file = ref.file;
+                    fileBtn.onclick = (function(r) {
+                        return function() { showFilePages(r); openPdfPage(r.file, r.pages[0], r.url); };
+                    })(ref);
+                    pdfFileNav.appendChild(fileBtn);
+                });
+            }
+        }
+
+        function showFilePages(ref) {
+            pdfPageRow.innerHTML = '';
+            if (ref.pages && ref.pages.length > 0) {
+                ref.pages.forEach(function(page) {
+                    var btn = document.createElement('button');
+                    btn.className = 'pdf-page-btn';
+                    btn.textContent = 'p.' + page;
+                    btn.dataset.file = ref.file;
+                    btn.dataset.page = page;
+                    btn.onclick = function() { openPdfPage(ref.file, page, ref.url); };
+                    pdfPageRow.appendChild(btn);
+                });
+                pdfPageRow.style.display = 'flex';
+            } else {
+                pdfPageRow.style.display = 'none';
+            }
+        }
+
+        var currentViewerRefs = [];
+
+        function buildViewerNav(refs) {
+            currentViewerRefs = refs;
+            pdfFileNav.innerHTML = '';
+            pdfPageRow.innerHTML = '';
+            pdfPageRow.style.display = 'none';
+            refs.forEach(function(ref, idx) {
+                var fileBtn = document.createElement('button');
+                fileBtn.className = 'pdf-file-btn';
+                if (ref.type === 'jira') {
+                    fileBtn.textContent = '🎫 ' + ref.label;
+                    fileBtn.title = ref.url;
+                    fileBtn.onclick = function() {
+                        pdfFileNav.querySelectorAll('.pdf-file-btn').forEach(function(b) { b.classList.remove('active'); });
+                        fileBtn.classList.add('active');
+                        pdfPageRow.innerHTML = '';
+                        pdfPageRow.style.display = 'none';
+                        openViewerUrl(ref.url, ref.label);
+                    };
+                } else if (ref.type === 'text') {
+                    var label = ref.label || ref.file;
+                    if (label.length > 25) label = label.substring(0, 23) + '\u2026';
+                    fileBtn.textContent = '\ud83d\udcc4 ' + label;
+                    fileBtn.title = ref.file;
+                    fileBtn.onclick = function() {
+                        pdfFileNav.querySelectorAll('.pdf-file-btn').forEach(function(b) { b.classList.remove('active'); });
+                        fileBtn.classList.add('active');
+                        pdfPageRow.innerHTML = '';
+                        pdfPageRow.style.display = 'none';
+                        openTextFile(ref.url, ref.label);
+                    };
+                } else if (ref.type === 'image') {
+                    var label = ref.label || ref.file;
+                    if (label.length > 25) label = label.substring(0, 23) + '\u2026';
+                    fileBtn.textContent = '\ud83d\uddbc ' + label;
+                    fileBtn.title = ref.file;
+                    fileBtn.onclick = function() {
+                        pdfFileNav.querySelectorAll('.pdf-file-btn').forEach(function(b) { b.classList.remove('active'); });
+                        fileBtn.classList.add('active');
+                        pdfPageRow.innerHTML = '';
+                        pdfPageRow.style.display = 'none';
+                        openImageFile(ref.url, ref.label);
+                    };
+                } else {
+                    var label = ref.label || ref.file.replace('.pdf','');
+                    if (label.length > 25) label = label.substring(0, 23) + '\u2026';
+                    fileBtn.textContent = '\ud83d\udcc4 ' + label;
+                    fileBtn.title = ref.file;
+                    fileBtn.onclick = (function(r) {
+                        return function() {
+                            pdfFileNav.querySelectorAll('.pdf-file-btn').forEach(function(b) { b.classList.remove('active'); });
+                            fileBtn.classList.add('active');
+                            showFilePages(r);
+                            openPdfPage(r.file, r.pages[0], r.url);
+                        };
+                    })(ref);
+                }
+                if (idx === 0) fileBtn.classList.add('active');
+                pdfFileNav.appendChild(fileBtn);
+            });
+        }
+
+        function openViewerUrl(url, label) {
+            // Load JIRA ticket content from our API and display in sidebar
+            var jiraViewer = document.getElementById('jiraViewer');
+            var pdfEl = document.getElementById('pdfViewer');
+            var textViewer = document.getElementById('textViewer');
+            var imgViewer = document.getElementById('imageViewer');
+            pdfPanel.classList.remove('minimized');
+            pdfPanel.classList.add('open');
+            pdfMinimized = false;
+            var btn = document.getElementById('pdfToggleBtn');
+            if (btn) { btn.textContent = '\u25c0'; btn.title = 'Minimize viewer'; }
+            pdfTitle.textContent = '🎫 ' + (label || 'JIRA Ticket');
+
+            // Hide all sub-viewers, show JIRA
+            pdfEl.style.display = 'none';
+            if (textViewer) textViewer.style.display = 'none';
+            if (imgViewer) imgViewer.style.display = 'none';
+            jiraViewer.style.display = 'block';
+            jiraViewer.innerHTML = '<div style="padding:20px;color:#666">Loading ticket...</div>';
+
+            // Extract issue key from label or URL
+            var keyMatch = (label || '').match(/([A-Z]+-\d+)/);
+            if (!keyMatch) keyMatch = (url || '').match(/([A-Z]+-\d+)/);
+            if (!keyMatch) {
+                jiraViewer.innerHTML = '<div style="padding:20px;color:#c00">Could not extract ticket key</div>';
+                return;
+            }
+            var issueKey = keyMatch[1];
+
+            fetch('api/jira/' + issueKey)
+                .then(function(r) {
+                    if (!r.ok) {
+                        return r.text().then(function(t) {
+                            try { return JSON.parse(t); } catch(e) { throw new Error('Server error: ' + r.status); }
+                        });
+                    }
+                    return r.text().then(function(t) {
+                        if (!t || !t.trim()) throw new Error('Empty response from server');
+                        return JSON.parse(t);
+                    });
+                })
+                .then(function(data) {
+                    if (data.error) {
+                        jiraViewer.innerHTML = '<div style="padding:20px;color:#c00">' + esc(data.error) + '</div>';
+                        return;
+                    }
+                    var linkHtml = data.url
+                        ? '<a href="' + data.url + '" target="_blank" style="color:#0052CC;text-decoration:none;font-size:12px">🔗 Open in JIRA</a>'
+                        : '';
+                    var contentHtml = data.content
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/\n/g, '<br>')
+                        .replace(/\[(https?:\/\/[^\]]+)\]/g, '<a href="$1" target="_blank" style="color:#0052CC">$1</a>');
+                    jiraViewer.innerHTML =
+                        '<div style="border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:12px">' +
+                            '<div style="font-size:16px;font-weight:600;color:#172B4D">[' + data.key + '] ' + (data.title || '').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>' +
+                            '<div style="margin-top:4px">' + linkHtml + '</div>' +
+                        '</div>' +
+                        '<div style="white-space:pre-wrap;line-height:1.5">' + contentHtml + '</div>';
+                })
+                .catch(function(err) {
+                    jiraViewer.innerHTML = '<div style="padding:20px;color:#c00">Failed to load ticket: ' + err.message + '</div>';
+                });
+        }
+
+        function openTextFile(url, label) {
+            pdfPanel.classList.remove('minimized');
+            pdfPanel.classList.add('open');
+            pdfMinimized = false;
+            var btn = document.getElementById('pdfToggleBtn');
+            if (btn) { btn.textContent = '\u25c0'; btn.title = 'Minimize viewer'; }
+            pdfTitle.textContent = '\ud83d\udcc4 ' + (label || 'Document');
+            // Hide all sub-viewers, show text viewer
+            pdfViewer.style.display = 'none';
+            var jiraViewer = document.getElementById('jiraViewer');
+            if (jiraViewer) jiraViewer.style.display = 'none';
+            var imgViewer = document.getElementById('imageViewer');
+            if (imgViewer) imgViewer.style.display = 'none';
+            var textViewer = document.getElementById('textViewer');
+            if (!textViewer) {
+                textViewer = document.createElement('div');
+                textViewer.id = 'textViewer';
+                textViewer.style.cssText = 'flex:1;overflow:auto;padding:16px;font-family:monospace;font-size:13px;white-space:pre-wrap;line-height:1.5;color:var(--gray-200);background:var(--gray-950)';
+                pdfViewer.parentNode.appendChild(textViewer);
+            }
+            textViewer.style.display = 'block';
+            textViewer.innerHTML = '<div style="color:#666">Loading...</div>';
+            fetch(url)
+                .then(function(r) {
+                    if (!r.ok) throw new Error('Not found (' + r.status + ')');
+                    return r.text();
+                })
+                .then(function(text) {
+                    // Render markdown-ish or plain text with HTML escaping
+                    var safe = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+                    textViewer.innerHTML = safe;
+                })
+                .catch(function(err) {
+                    textViewer.innerHTML = '<div style="color:#c00">Failed to load: ' + err.message + '</div>';
+                });
+        }
+
+        function openImageFile(url, label) {
+            pdfPanel.classList.remove('minimized');
+            pdfPanel.classList.add('open');
+            pdfMinimized = false;
+            var btn = document.getElementById('pdfToggleBtn');
+            if (btn) { btn.textContent = '\u25c0'; btn.title = 'Minimize viewer'; }
+            pdfTitle.textContent = '\ud83d\uddbc ' + (label || 'Image');
+            // Hide all sub-viewers, show image viewer
+            pdfViewer.style.display = 'none';
+            var jiraViewer = document.getElementById('jiraViewer');
+            if (jiraViewer) jiraViewer.style.display = 'none';
+            var textViewer = document.getElementById('textViewer');
+            if (textViewer) textViewer.style.display = 'none';
+            var imgViewer = document.getElementById('imageViewer');
+            if (!imgViewer) {
+                imgViewer = document.createElement('div');
+                imgViewer.id = 'imageViewer';
+                imgViewer.style.cssText = 'flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--gray-950)';
+                pdfViewer.parentNode.appendChild(imgViewer);
+            }
+            imgViewer.style.display = 'flex';
+            imgViewer.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:100%;object-fit:contain" onerror="this.outerHTML=\'<div style=color:#c00>Failed to load image</div>\'">';
+        }
+
+        function openFirstRef(refs) {
+            if (!refs.length) { console.warn('openFirstRef: no refs'); return; }
+            var r = refs[0];
+            console.log('openFirstRef:', r.type, r.file || r.key || r.label, 'pages:', r.pages);
+            if (r.type === 'jira') {
+                openViewerUrl(r.url, r.label);
+            } else if (r.type === 'text') {
+                openTextFile(r.url, r.label);
+            } else if (r.type === 'image') {
+                openImageFile(r.url, r.label);
+            } else {
+                if (r.pages && r.pages.length > 0) showFilePages(r);
+                openPdfPage(r.file, (r.pages && r.pages[0]) || 1, r.url);
+            }
+            console.log('openFirstRef: panel open?', pdfPanel.classList.contains('open'));
+        }
+
+        /* Chat */
+        function addMessage(role, content) {
+            welcomeMsg.style.display = 'none';
+            var avatar = role === 'bot' ? '\ud83e\udd16' : '\ud83d\udc64';
+            var div = document.createElement('div');
+            div.className = 'message ' + role;
+            div.innerHTML = '<div class="message-avatar">' + avatar + '</div><div class="message-bubble">' + content + '</div>';
+            chatContainer.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        function addBotStreaming() {
+            welcomeMsg.style.display = 'none';
+            var div = document.createElement('div');
+            div.className = 'message bot';
+            div.innerHTML = '<div class="message-avatar">\ud83e\udd16</div>' +
+                '<div class="message-bubble">' +
+                '<div class="queue-section"></div>' +
+                '<div class="status-section"></div>' +
+                '<div class="typing-indicator"><span></span><span></span><span></span></div>' +
+                '<div class="intent-container"></div>' +
+                '<div class="thinking-section" style="display:none"></div>' +
+                '<div class="bot-text"></div>' +
+                '<div class="deep-section"></div>' +
+                '<div class="sources-section"></div>' +
+                '</div>';
+            chatContainer.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        function esc(s) {
+            if (!s) return '';
+            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function formatText(text) {
+            var html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            html = html.replace(/```(\w*)\n([\s\S]*?)```/g, function(match, lang, code) {
+                var id = 'code-' + Math.random().toString(36).substr(2, 9);
+                return '<pre id="' + id + '"><button class="copy-btn" onclick="copyCode(\'' + id + '\')">\ud83d\udccb Copy</button><code>' + code.trim() + '</code></pre>';
+            });
+            html = html.replace(/```([\s\S]*?)```/g, function(match, code) {
+                var id = 'code-' + Math.random().toString(36).substr(2, 9);
+                return '<pre id="' + id + '"><button class="copy-btn" onclick="copyCode(\'' + id + '\')">\ud83d\udccb Copy</button><code>' + code.trim() + '</code></pre>';
+            });
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/^### (.+)$/gm, '<strong style="font-size:15px">$1</strong>');
+            html = html.replace(/^## (.+)$/gm, '<strong style="font-size:16px">$1</strong>');
+            html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+            html = html.replace(/\n/g, '<br>');
+            html = html.replace(/<pre([^>]*)>([\s\S]*?)<\/pre>/g, function(match, attrs, inner) {
+                return '<pre' + attrs + '>' + inner.replace(/<br>/g, '\n') + '</pre>';
+            });
+            return html;
+        }
+
+        function copyCode(id) {
+            var el = document.getElementById(id);
+            var code = el.querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(function() {
+                var btn = el.querySelector('.copy-btn');
+                btn.textContent = '\u2705 Copied!';
+                setTimeout(function() { btn.textContent = '\ud83d\udccb Copy'; }, 2000);
+            });
+        }
+
+        async function sendMessage() {
+            var msg = messageInput.value.trim();
+            if (!msg || isGenerating) return;
+            isGenerating = true;
+            currentAbortController = new AbortController();
+            setSendButtonState(true);
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+
+            addMessage('user', msg.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+
+            var botMsg = addBotStreaming();
+            var textEl = botMsg.querySelector('.bot-text');
+            var typingEl = botMsg.querySelector('.typing-indicator');
+            var sourcesSection = botMsg.querySelector('.sources-section');
+            var intentContainer = botMsg.querySelector('.intent-container');
+            var queueSection = botMsg.querySelector('.queue-section');
+            var statusSection = botMsg.querySelector('.status-section');
+            var thinkingSection = botMsg.querySelector('.thinking-section');
+            var deepSection = botMsg.querySelector('.deep-section');
+
+            var fullText = '';
+            var thinkingText = '';
+            var sources = [];
+            var streamDone = false;
+            var thinkingId = 'think-' + Date.now();
+            var expertBlockCreated = false;
+            var afterEscalate = false;
+
+            function updateStatus(message) {
+                typingEl.style.display = 'none';
+                statusSection.innerHTML = '<div class="status-msg"><div class="spinner"></div>' + esc(message) + '</div>';
+                scrollToBottom();
+            }
+            function clearStatus() { statusSection.innerHTML = ''; }
+            function updateThinking(text) {
+                thinkingSection.style.display = 'block';
+                thinkingSection.style.removeProperty('display');
+                thinkingSection.setAttribute('style', '');
+                // After escalate, lazily create expert reasoning block on first thinking token
+                if (afterEscalate && !expertBlockCreated) {
+                    expertBlockCreated = true;
+                    var expertBlock = document.createElement('div');
+                    expertBlock.innerHTML =
+                        '<button class="thinking-toggle" onclick="this.classList.toggle(\'open\'); document.getElementById(\'' + thinkingId + '-content\').classList.toggle(\'open\')" style="margin-top:8px">' +
+                        '<span class="arrow">\u25b6</span> \ud83e\udde0 Expert reasoning</button>' +
+                        '<div class="thinking-content" id="' + thinkingId + '-content">' + esc(text) + '</div>';
+                    scrollToBottom();
+                    return;
+                }
+                var contentEl = document.getElementById(thinkingId + '-content');
+                if (contentEl) {
+                    contentEl.textContent += text;
+                    contentEl.scrollTop = contentEl.scrollHeight;
+                } else {
+                    thinkingSection.innerHTML =
+                        '<button class="thinking-toggle" onclick="this.classList.toggle(\'open\'); document.getElementById(\'' + thinkingId + '-content\').classList.toggle(\'open\')">' +
+                        '<span class="arrow">\u25b6</span> \ud83d\udcad Model reasoning</button>' +
+                        '<div class="thinking-content" id="' + thinkingId + '-content">' + esc(text) + '</div>';
+                }
+                scrollToBottom();
+            }
+
+            try {
+                var llmSource = localStorage.getItem('chatbot_llm_source') || (useRemoteLlm ? 'default_remote' : 'local');
+                var chatBody = {
+                    message: msg,
+                    history: conversationHistory.slice(-6),
+                    use_remote: llmSource !== 'local',
+                    chunk_threshold: localStorage.getItem('chatbot_chunk_threshold') || '',
+                    excluded_docs: JSON.parse(localStorage.getItem('chatbot_doc_exclusions') || '[]'),
+                    previous_chunks: lastUsedChunks,
+                };
+                if (llmSource === 'personal_remote') {
+                    chatBody.personal_remote_url = localStorage.getItem('chatbot_personal_remote_url') || '';
+                    chatBody.personal_remote_key = localStorage.getItem('chatbot_personal_remote_key') || '';
+                } else if (llmSource === 'copilot') {
+                    chatBody.copilot_token = localStorage.getItem('chatbot_copilot_token') || '';
+                    chatBody.copilot_model = localStorage.getItem('chatbot_copilot_model') || '';
+                }
+                var resp = await fetch('api/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(chatBody),
+                    signal: currentAbortController.signal,
+                });
+                var reader = resp.body.getReader();
+                var decoder = new TextDecoder();
+                var sseBuffer = '';
+
+                while (true) {
+                    var result = await reader.read();
+                    if (result.done) break;
+                    sseBuffer += decoder.decode(result.value, {stream: true});
+                    var lines = sseBuffer.split('\n');
+                    // Keep the last element — it may be an incomplete line
+                    sseBuffer = lines.pop();
+                    for (var li = 0; li < lines.length; li++) {
+                        var line = lines[li];
+                        if (!line.startsWith('data: ')) continue;
+                        try {
+                            var data = JSON.parse(line.slice(6));
+                            if (data.type === 'status') {
+                                updateStatus(data.message);
+                            } else if (data.type === 'sources') {
+                                sources = data.sources;
+                            } else if (data.type === 'intent') {
+                                var badge = document.createElement('span');
+                                badge.className = 'intent-badge ' + data.intent;
+                                badge.textContent = data.intent === 'chat' ? '\ud83d\udcac Chat' : '\ud83d\udcc4 Document';
+                                intentContainer.appendChild(badge);
+                            } else if (data.type === 'queue') {
+                                typingEl.style.display = 'none';
+                                clearStatus();
+                                queueSection.innerHTML = '<div class="queue-notice"><div class="spinner"></div>Other users are being helped \u2014 you\'re #' + esc(data.position) + ' in queue</div>';
+                                scrollToBottom();
+                            } else if (data.type === 'queue_done') {
+                                queueSection.innerHTML = '';
+                            } else if (data.type === 'thinking') {
+                                clearStatus();
+                                typingEl.style.display = 'none';
+                                thinkingText += data.content;
+                                updateThinking(data.content);
+                            } else if (data.type === 'content') {
+                                clearStatus();
+                                typingEl.style.display = 'none';
+                                queueSection.innerHTML = '';
+                                deepSection.innerHTML = '';
+                                fullText += data.content;
+                                textEl.innerHTML = formatText(fullText);
+                                scrollToBottom();
+                            } else if (data.type === 'expert_context') {
+                                // Show which chunks are being sent to the expert
+                                thinkingSection.style.display = '';
+                                var ctxId = 'ctx-' + Date.now();
+                                var ctxBlock = document.createElement('div');
+                                var ctxChunks = data.chunks || [];
+                                var curatedLabel = data.curated ? 'orchestrator selected' : 'scored by orchestrator';
+                                var nPrev = ctxChunks.filter(function(c) { return c.previous; }).length;
+                                var ctxHtml = '<div style="font-size:11px;color:#666;margin-bottom:4px">Selection: ' + curatedLabel +
+                                    (nPrev > 0 ? ' | 🔄 ' + nPrev + ' from previous turn' : '') + '</div>';
+                                ctxChunks.forEach(function(ch) {
+                                    var icon = ch.previous ? '🔄' : (ch.expanded ? '🔎' : (ch.selected ? '⭐' : ((ch.tags && ch.tags.indexOf('jira') >= 0) ? '🎫' : '📄')));
+                                    var extraLabel = ch.previous ? ' [previous]' : (ch.expanded ? ' [expanded]' : '');
+                                    ctxHtml += '<div style="font-size:11px;padding:1px 0">' + icon + ' ' + ch.index + '. ' +
+                                        ch.source.replace(/&/g,'&amp;').replace(/</g,'&lt;') +
+                                        ' p' + ch.page + ' <span style="color:#0052CC">(' + ch.relevance + '%)</span>' +
+                                        '<span style="color:#e67700">' + extraLabel + '</span></div>';
+                                });
+                                ctxBlock.innerHTML =
+                                    '<button class="thinking-toggle" onclick="this.classList.toggle(\'open\'); document.getElementById(\'' + ctxId + '\').classList.toggle(\'open\')" style="margin-top:8px">' +
+                                    '<span class="arrow">▶</span> 📋 Expert context (' + ctxChunks.length + ' chunks)</button>' +
+                                    '<div class="thinking-content" id="' + ctxId + '">' + ctxHtml + '</div>';
+                                thinkingSection.appendChild(ctxBlock);
+                            } else if (data.type === 'escalate') {
+                                var escalateId = 'escalate-' + Date.now();
+                                var draft = data.draft || fullText;
+                                thinkingSection.style.display = '';
+                                var draftBlock = document.createElement('div');
+                                draftBlock.innerHTML =
+                                    '<button class="thinking-toggle" onclick="this.classList.toggle(\'open\'); document.getElementById(\'' + escalateId + '-content\').classList.toggle(\'open\')" style="margin-top:8px">' +
+                                    '<span class="arrow">\u25b6</span> \ud83d\udcdd Orchestrator draft</button>' +
+                                    '<div class="thinking-content" id="' + escalateId + '-content">' + draft.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+                                thinkingSection.appendChild(draftBlock);
+                                deepSection.innerHTML = '<div class="deep-search-notice"><div class="spinner"></div>Expert model is analyzing for a thorough answer...</div>';
+                                fullText = '';
+                                textEl.innerHTML = '';
+                                // Mark that we're past escalate — expert thinking block will
+                                // be created lazily only if thinking tokens actually arrive
+                                afterEscalate = true;
+                                thinkingId = 'expert-' + Date.now();
+                                expertBlockCreated = false;
+                                scrollToBottom();
+                            } else if (data.type === 'replace') {
+                                fullText = '';
+                                textEl.innerHTML = '';
+                                deepSection.innerHTML = '<div class="deep-search-notice"><div class="spinner"></div>Searching for more context...</div>';
+                                scrollToBottom();
+                            } else if (data.type === 'pdf_pages') {
+                                var refs = data.pdf_refs || [];
+                                if (refs.length > 0) {
+                                    buildPdfNav(refs);
+                                    openPdfPage(refs[0].file, refs[0].pages[0]);
+                                }
+                            } else if (data.type === 'viewer_refs') {
+                                var refs = data.refs || [];
+                                console.log('viewer_refs received:', refs.length, 'refs');
+                                if (refs.length > 0) {
+                                    try {
+                                        buildViewerNav(refs);
+                                        openFirstRef(refs);
+                                    } catch(viewerErr) {
+                                        console.error('Viewer refs error:', viewerErr);
+                                    }
+                                }
+                            } else if (data.type === 'used_chunks') {
+                                // Store chunks used by expert for follow-up context
+                                lastUsedChunks = data.chunks || [];
+                            } else if (data.type === 'done') {
+                                streamDone = true;
+                                break;
+                            }
+                        } catch(e) { console.error('SSE handler error:', e, line); }
+                    }
+                    if (streamDone) break;
+                }
+                // Process any remaining buffer after stream ends
+                if (sseBuffer && sseBuffer.startsWith('data: ') && !streamDone) {
+                    try {
+                        var data = JSON.parse(sseBuffer.slice(6));
+                        if (data.type === 'viewer_refs') {
+                            var refs = data.refs || [];
+                            if (refs.length > 0) { buildViewerNav(refs); openFirstRef(refs); }
+                        } else if (data.type === 'done') { streamDone = true; }
+                    } catch(e) {}
+                }
+            } catch (err) {
+                typingEl.style.display = 'none';
+                clearStatus();
+                queueSection.innerHTML = '';
+                if (err.name === 'AbortError') {
+                    textEl.innerHTML += '<br><em style="color:var(--gray-400)">[Generation stopped]</em>';
+                } else {
+                    textEl.textContent = '\u274c Error: Could not reach the server.';
+                }
+            }
+
+            typingEl.style.display = 'none';
+            clearStatus();
+            conversationHistory.push({role: 'user', content: msg});
+            conversationHistory.push({role: 'assistant', content: fullText});
+
+            if (sources.length > 0) {
+                var srcId = 'src-' + Date.now();
+                var srcHtml = sources.map(function(s, i) {
+                    var isPdf = s.source.toLowerCase().endsWith('.pdf');
+                    var isXml = s.source.toLowerCase().endsWith('.xml');
+                    var pageLinkHtml = '';
+                    if (isPdf) {
+                        pageLinkHtml = ' <span class="source-page-link" onclick="openPdfPage(\'' + s.source.replace(/'/g, "\\'") + '\', ' + (s.page || 1) + ')">📄 View p.' + (s.page || 1) + '</span>';
+                    } else if (isXml) {
+                        var keyMatch = s.preview.match(/\[([A-Z]+-\d+)\]/);
+                        if (keyMatch) {
+                            var jiraKey = keyMatch[1];
+                            pageLinkHtml = ' <span class="source-page-link" onclick="openViewerUrl(\'' + jiraBaseUrl + '/browse/' + jiraKey + '\', \'' + jiraKey + '\')">🎫 ' + jiraKey + '</span>';
+                        }
+                    }
+                    return '<div class="source-item">' +
+                        '<span class="source-name">' + (i+1) + '. ' + esc(s.source) + '</span>' +
+                        '<span style="color:#8d949e"> (relevance: ' + Math.round((1 - s.distance) * 100) + '%)</span>' + pageLinkHtml + '<br>' +
+                        '<span style="color:#606770;font-size:11px">' + esc(s.preview.substring(0, 150)) + '...</span>' +
+                        '</div>';
+                }).join('');
+                sourcesSection.innerHTML =
+                    '<button class="sources-toggle" onclick="document.getElementById(\'' + srcId + '\').classList.toggle(\'open\')">' +
+                    '\ud83d\udcce ' + sources.length + ' sources used \u2014 click to view</button>' +
+                    '<div class="sources-list" id="' + srcId + '">' + srcHtml + '</div>';
+            }
+            isGenerating = false;
+            currentAbortController = null;
+            setSendButtonState(false);
+            saveCurrentConversation();
+            messageInput.focus();
+        }
+
+        /* ── Chat History Management ── */
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+        }
+
+        function getChatHistory() {
+            try { return JSON.parse(localStorage.getItem('chatbot_history') || '[]'); }
+            catch(e) { return []; }
+        }
+
+        function saveChatHistory(history) {
+            localStorage.setItem('chatbot_history', JSON.stringify(history));
+        }
+
+        function saveCurrentConversation() {
+            if (!currentConversationId || conversationHistory.length === 0) return;
+            var history = getChatHistory();
+            var idx = history.findIndex(function(c) { return c.id === currentConversationId; });
+            var firstUserMsg = conversationHistory.find(function(m) { return m.role === 'user'; });
+            var title = firstUserMsg ? firstUserMsg.content.substring(0, 40) : 'New Chat';
+            var conv = {
+                id: currentConversationId,
+                title: title,
+                messages: conversationHistory,
+                created_at: idx >= 0 ? history[idx].created_at : new Date().toISOString()
+            };
+            if (idx >= 0) { history[idx] = conv; }
+            else { history.unshift(conv); }
+            saveChatHistory(history);
+            renderSidebar();
+        }
+
+        function loadConversation(id) {
+            saveCurrentConversation();
+            var history = getChatHistory();
+            var conv = history.find(function(c) { return c.id === id; });
+            if (!conv) return;
+            currentConversationId = conv.id;
+            conversationHistory = conv.messages || [];
+            chatContainer.innerHTML = '';
+            if (conversationHistory.length === 0) {
+                chatContainer.appendChild(welcomeMsg);
+                welcomeMsg.style.display = '';
+            } else {
+                welcomeMsg.style.display = 'none';
+                for (var i = 0; i < conversationHistory.length; i++) {
+                    var m = conversationHistory[i];
+                    if (m.role === 'user') {
+                        addMessage('user', m.content.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
+                    } else {
+                        addMessage('bot', formatText(m.content));
+                    }
+                }
+            }
+            closePdfPanel();
+            renderSidebar();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        function newChat() {
+            saveCurrentConversation();
+            currentConversationId = generateId();
+            conversationHistory = [];
+            lastUsedChunks = [];
+            chatContainer.innerHTML = '';
+            chatContainer.appendChild(welcomeMsg);
+            welcomeMsg.style.display = '';
+            closePdfPanel();
+            renderSidebar();
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        function deleteConversation(id, e) {
+            e.stopPropagation();
+            var history = getChatHistory();
+            history = history.filter(function(c) { return c.id !== id; });
+            saveChatHistory(history);
+            if (currentConversationId === id) newChat();
+            else renderSidebar();
+        }
+
+        function deleteAllHistory() {
+            if (!confirm('Delete all chat history?')) return;
+            saveChatHistory([]);
+            newChat();
+        }
+
+        function renderSidebar() {
+            var list = document.getElementById('sidebarList');
+            if (!list) return;
+            var history = getChatHistory();
+            if (history.length === 0) {
+                list.innerHTML = '<div class="sidebar-empty">No conversations yet</div>';
+                return;
+            }
+            list.innerHTML = history.map(function(conv) {
+                var active = conv.id === currentConversationId ? ' active' : '';
+                var date = new Date(conv.created_at).toLocaleDateString();
+                var safeTitle = (conv.title || 'Untitled').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+                var safeId = conv.id.replace(/'/g, "\\'");
+                return '<div class="sidebar-item' + active + '" onclick="loadConversation(\'' + safeId + '\')">' +
+                    '<div class="sidebar-item-title">' + safeTitle + '</div>' +
+                    '<div class="sidebar-item-date">' + date + '</div>' +
+                    '<button class="sidebar-item-delete" onclick="deleteConversation(\'' + safeId + '\', event)" title="Delete">\u00d7</button>' +
+                    '</div>';
+            }).join('');
+        }
+
+        function toggleSidebar() {
+            var sidebar = document.getElementById('chatSidebar');
+            var overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('open');
+        }
+
+        /* ── Settings Panel ── */
+        function toggleSettings() {
+            var panel = document.getElementById('settingsPanel');
+            var overlay = document.getElementById('settingsOverlay');
+            var isOpening = !panel.classList.contains('open');
+            panel.classList.toggle('open');
+            overlay.classList.toggle('open');
+            if (isOpening) {
+                loadSettingsState();
+                loadDocumentsList();
+                loadUploadedFiles();
+            }
+        }
+
+        function switchSettingsTab(tabName) {
+            document.querySelectorAll('.settings-tab-btn').forEach(function(b) {
+                b.classList.toggle('active', b.dataset.tab === tabName);
+            });
+            document.querySelectorAll('.settings-tab-content').forEach(function(c) {
+                c.classList.toggle('active', c.id === 'tab-' + tabName);
+            });
+        }
+
+        function loadSettingsState() {
+            // Load LLM source selector
+            updateLlmSourceSelector();
+
+            document.getElementById('personalRemoteUrl').value = localStorage.getItem('chatbot_personal_remote_url') || '';
+            document.getElementById('personalRemoteKey').value = localStorage.getItem('chatbot_personal_remote_key') || '';
+            updateCopilotUI();
+
+            applyModeDefaults();
+
+            updateActiveModeIndicator();
+        }
+
+        function _isRemoteMode() {
+            var src = localStorage.getItem('chatbot_llm_source') || '';
+            return src === 'default_remote' || src === 'personal_remote' || src === 'copilot' || (llmMode === 'remote');
+        }
+
+        function applyModeDefaults() {
+            var isRemote = _isRemoteMode();
+            var modePipe = isRemote ? pipelineRemote : pipelineLocal;
+            var maxThreshold = modePipe.max_chunk_threshold || 'extra_high';
+
+            // Labels for display
+            var threshLabels = {
+                'extra_low': 'Extra Low — Fastest, minimal context',
+                'low': 'Low — Fast, less context',
+                'medium': 'Medium — Balanced',
+                'high': 'High — More thorough',
+                'extra_high': 'Extra High — Maximum context'
+            };
+            // Ordered keys
+            var threshOrder = ['extra_low', 'low', 'medium', 'high', 'extra_high'];
+
+            // Build the select options dynamically from config
+            var sel = document.getElementById('chunkThresholdSelect');
+            var maxVal = (chunkThresholds && chunkThresholds[maxThreshold]) || 9999;
+            sel.innerHTML = '';
+            threshOrder.forEach(function(key) {
+                var val = chunkThresholds[key];
+                if (val === undefined) return;
+                var opt = document.createElement('option');
+                opt.value = String(val);
+                opt.textContent = (threshLabels[key] || key) + ' (' + val + ')';
+                if (val > maxVal) {
+                    opt.disabled = true;
+                    opt.style.color = 'var(--gray-500)';
+                }
+                sel.appendChild(opt);
+            });
+
+            // Apply saved value or default
+            var saved = localStorage.getItem('chatbot_chunk_threshold');
+            if (saved) {
+                var savedVal = parseInt(saved);
+                if (savedVal > maxVal) {
+                    sel.value = String(maxVal);
+                    localStorage.setItem('chatbot_chunk_threshold', String(maxVal));
+                } else {
+                    sel.value = saved;
+                }
+            } else {
+                var defName = modePipe.default_chunk_threshold || 'low';
+                var defVal = (chunkThresholds && chunkThresholds[defName]) || 20;
+                sel.value = String(defVal);
+            }
+        }
+
+        function setLlmSource(source) {
+            localStorage.setItem('chatbot_llm_source', source);
+            if (source === 'local') {
+                useRemoteLlm = false;
+            } else {
+                useRemoteLlm = true;
+            }
+            // Update header toggle and reapply mode-specific defaults/limits
+            updateActiveModeIndicator();
+            applyModeDefaults();
+        }
+
+        function updateLlmSourceSelector() {
+            var source = localStorage.getItem('chatbot_llm_source') || (useRemoteLlm ? 'default_remote' : 'local');
+            var personalUrl = localStorage.getItem('chatbot_personal_remote_url');
+            var copilotToken = localStorage.getItem('chatbot_copilot_token');
+
+            // Enable/disable radio buttons based on what's configured
+            var personalRadio = document.querySelector('input[name="llmSource"][value="personal_remote"]');
+            var copilotRadio = document.querySelector('input[name="llmSource"][value="copilot"]');
+            if (personalRadio) personalRadio.disabled = !personalUrl;
+            if (copilotRadio) copilotRadio.disabled = !copilotToken;
+
+            // If current source is no longer valid, fall back
+            if (source === 'personal_remote' && !personalUrl) source = 'default_remote';
+            if (source === 'copilot' && !copilotToken) source = 'default_remote';
+
+            // Check the right radio
+            var radio = document.querySelector('input[name="llmSource"][value="' + source + '"]');
+            if (radio) radio.checked = true;
+
+            // Hide default remote option if llm_mode is 'local' only
+            var defaultRemoteOpt = document.querySelector('input[name="llmSource"][value="default_remote"]');
+            if (defaultRemoteOpt) {
+                defaultRemoteOpt.closest('.llm-source-option').style.display = (llmMode === 'local') ? 'none' : 'flex';
+            }
+        }
+
+        function setLlmModeFromSettings(mode) {
+            setLlmMode(mode);
+            updateActiveModeIndicator();
+        }
+
+        function updateActiveModeIndicator() {
+            var indicator = document.getElementById('activeModeIndicator');
+            if (!indicator) return;
+            var source = localStorage.getItem('chatbot_llm_source') || (useRemoteLlm ? 'default_remote' : 'local');
+            var copilotToken = localStorage.getItem('chatbot_copilot_token');
+            var personalUrl = localStorage.getItem('chatbot_personal_remote_url');
+            if (source === 'copilot' && copilotToken) {
+                indicator.innerHTML = '🐙 GitHub Copilot';
+                indicator.style.borderColor = '#6e5494';
+            } else if (source === 'personal_remote' && personalUrl) {
+                indicator.innerHTML = '🔗 Personal Remote: ' + personalUrl.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+                indicator.style.borderColor = 'var(--primary)';
+            } else if (source === 'default_remote') {
+                indicator.innerHTML = '☁️ Remote LLM (Server Default)';
+                indicator.style.borderColor = 'var(--primary)';
+            } else {
+                indicator.innerHTML = '🖥️ Local LLM';
+                indicator.style.borderColor = 'var(--primary)';
+            }
+        }
+
+        /* ── Personal Remote ── */
+        function savePersonalRemote() {
+            var url = document.getElementById('personalRemoteUrl').value.trim();
+            var key = document.getElementById('personalRemoteKey').value.trim();
+            if (url) {
+                localStorage.setItem('chatbot_personal_remote_url', url);
+                localStorage.setItem('chatbot_personal_remote_key', key);
+                document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status success">✅ Saved</div>';
+                // Auto-select personal remote as active source
+                localStorage.setItem('chatbot_llm_source', 'personal_remote');
+                setLlmSource('personal_remote');
+            } else {
+                localStorage.removeItem('chatbot_personal_remote_url');
+                localStorage.removeItem('chatbot_personal_remote_key');
+                document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status info">Cleared</div>';
+                if (localStorage.getItem('chatbot_llm_source') === 'personal_remote') {
+                    localStorage.setItem('chatbot_llm_source', 'default_remote');
+                    setLlmSource('default_remote');
+                }
+            }
+            updateLlmSourceSelector();
+            updateActiveModeIndicator();
+        }
+
+        function testPersonalRemote() {
+            var url = document.getElementById('personalRemoteUrl').value.trim();
+            if (!url) {
+                document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status error">Enter a URL first</div>';
+                return;
+            }
+            document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status info">Testing...</div>';
+            var testUrl = url.replace(/\/+$/, '') + '/models';
+            var headers = {};
+            var key = document.getElementById('personalRemoteKey').value.trim();
+            if (key) headers['Authorization'] = 'Bearer ' + key;
+            fetch(testUrl, { headers: headers, mode: 'cors' })
+                .then(function(r) {
+                    if (r.ok) {
+                        document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status success">\u2705 Connection successful</div>';
+                    } else {
+                        document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status error">\u274c Server returned ' + r.status + '</div>';
+                    }
+                })
+                .catch(function(e) {
+                    document.getElementById('personalRemoteStatus').innerHTML = '<div class="settings-status error">\u274c Connection failed: ' + e.message + '</div>';
+                });
+        }
+
+        /* ── GitHub Copilot ── */
+        var copilotPollInterval = null;
+
+        function connectCopilot() {
+            document.getElementById('copilotStatus').innerHTML = '<div class="settings-status info">Requesting device code...</div>';
+            fetch('api/copilot/device-code', { method: 'POST', headers: {'Content-Type': 'application/json'} })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.error) {
+                        document.getElementById('copilotStatus').innerHTML = '<div class="settings-status error">' + esc(data.error) + '</div>';
+                        return;
+                    }
+                    var safeCode = (data.user_code || '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+                    var safeUri = (data.verification_uri || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+                    document.getElementById('copilotSection').innerHTML =
+                        '<div class="copilot-code-box">' +
+                        '<p>1. Copy this code:</p>' +
+                        '<div class="copilot-user-code">' + safeCode +
+                        '<button class="copilot-copy-btn" onclick="navigator.clipboard.writeText(\'' + (data.user_code || '').replace(/'/g, "\\'") + '\').then(function(){this.textContent=\'Copied!\'}.bind(this))">📋 Copy</button></div>' +
+                        '<p>2. Click the link below to open GitHub and paste the code:</p>' +
+                        '<a href="' + safeUri + '" target="_blank" rel="noopener" class="copilot-auth-link">🔗 Open GitHub Authentication Page</a>' +
+                        '<p class="copilot-hint">After entering the code on GitHub, wait here — it will connect automatically.</p>' +
+                        '</div>';
+                    document.getElementById('copilotStatus').innerHTML = '<div class="settings-status info">⏳ Waiting for authorization...</div>';
+                    startCopilotPolling(data.device_code);
+                })
+                .catch(function(e) {
+                    document.getElementById('copilotStatus').innerHTML = '<div class="settings-status error">Failed: ' + e.message + '</div>';
+                });
+        }
+
+        function startCopilotPolling(deviceCode) {
+            if (copilotPollInterval) clearInterval(copilotPollInterval);
+            var pollCount = 0;
+            copilotPollInterval = setInterval(function() {
+                pollCount++;
+                fetch('api/copilot/poll-token', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ device_code: deviceCode })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    console.log('Copilot poll response:', data);
+                    if (data.status === 'ok' && data.copilot_token) {
+                        // Full success: GitHub + Copilot token
+                        clearInterval(copilotPollInterval);
+                        copilotPollInterval = null;
+                        localStorage.setItem('chatbot_copilot_token', data.copilot_token);
+                        localStorage.setItem('chatbot_github_token', data.github_token || '');
+                        if (data.refresh_in) {
+                            localStorage.setItem('chatbot_copilot_refresh_in', String(data.refresh_in));
+                            scheduleCopilotRefresh(data.refresh_in);
+                        }
+                        localStorage.setItem('chatbot_llm_source', 'copilot');
+                        updateCopilotUI();
+                        updateActiveModeIndicator();
+                        updateLlmSourceSelector();
+                        // Load available models
+                        loadCopilotModels();
+                    } else if (data.status === 'github_ok' && data.github_token) {
+                        // GitHub auth succeeded but Copilot token exchange failed
+                        clearInterval(copilotPollInterval);
+                        copilotPollInterval = null;
+                        localStorage.setItem('chatbot_github_token', data.github_token);
+                        document.getElementById('copilotStatus').innerHTML =
+                            '<div class="settings-status error">' + esc(data.error || 'Copilot token exchange failed') + '</div>' +
+                            '<button class="settings-btn settings-btn-secondary" style="margin-top:8px" onclick="retryCopilotExchange()">Retry Copilot Exchange</button>';
+                    } else if (data.status === 'error') {
+                        // Permanent error (expired, etc.)
+                        clearInterval(copilotPollInterval);
+                        copilotPollInterval = null;
+                        document.getElementById('copilotStatus').innerHTML =
+                            '<div class="settings-status error">' + esc(data.error || 'Authorization failed') + '</div>';
+                        document.getElementById('copilotSection').innerHTML =
+                            '<button class="settings-btn settings-btn-primary" onclick="connectCopilot()">🐙 Try Again</button>';
+                    } else if (data.error && data.status !== 'pending') {
+                        // Non-recoverable error
+                        clearInterval(copilotPollInterval);
+                        copilotPollInterval = null;
+                        document.getElementById('copilotStatus').innerHTML =
+                            '<div class="settings-status error">' + esc(data.error) + '</div>';
+                    }
+                    // else: status=pending, keep polling
+                    // Update status with poll count
+                    if (copilotPollInterval) {
+                        document.getElementById('copilotStatus').innerHTML =
+                            '<div class="settings-status info">⏳ Waiting for authorization... (poll #' + pollCount + ')</div>';
+                    }
+                })
+                .catch(function(err) {
+                    console.error('Copilot poll error:', err);
+                    document.getElementById('copilotStatus').innerHTML =
+                        '<div class="settings-status error">Poll error: ' + esc(err.message) + '</div>';
+                });
+            }, 6000);
+        }
+
+        function retryCopilotExchange() {
+            var githubToken = localStorage.getItem('chatbot_github_token');
+            if (!githubToken) {
+                document.getElementById('copilotStatus').innerHTML =
+                    '<div class="settings-status error">No GitHub token stored. Please re-authenticate.</div>';
+                return;
+            }
+            document.getElementById('copilotStatus').innerHTML =
+                '<div class="settings-status info">Retrying Copilot token exchange...</div>';
+            fetch('api/copilot/refresh-token', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ github_token: githubToken })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.copilot_token) {
+                    localStorage.setItem('chatbot_copilot_token', data.copilot_token);
+                    if (data.refresh_in) {
+                        localStorage.setItem('chatbot_copilot_refresh_in', String(data.refresh_in));
+                        scheduleCopilotRefresh(data.refresh_in);
+                    }
+                    localStorage.setItem('chatbot_llm_source', 'copilot');
+                    updateCopilotUI();
+                    updateActiveModeIndicator();
+                    updateLlmSourceSelector();
+                    loadCopilotModels();
+                } else {
+                    document.getElementById('copilotStatus').innerHTML =
+                        '<div class="settings-status error">' + esc(data.error || 'Failed to get Copilot token') + '</div>';
+                }
+            })
+            .catch(function(e) {
+                document.getElementById('copilotStatus').innerHTML =
+                    '<div class="settings-status error">Error: ' + esc(e.message) + '</div>';
+            });
+        }
+
+        function scheduleCopilotRefresh(refreshInSeconds) {
+            // Refresh copilot token before it expires
+            var refreshMs = Math.max((refreshInSeconds - 60) * 1000, 60000);
+            setTimeout(function() {
+                var githubToken = localStorage.getItem('chatbot_github_token');
+                if (!githubToken) return;
+                fetch('api/copilot/refresh-token', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ github_token: githubToken })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.copilot_token) {
+                        localStorage.setItem('chatbot_copilot_token', data.copilot_token);
+                        if (data.refresh_in) scheduleCopilotRefresh(data.refresh_in);
+                        console.log('Copilot token refreshed');
+                    }
+                })
+                .catch(function() {});
+            }, refreshMs);
+        }
+
+        function loadCopilotModels() {
+            var token = localStorage.getItem('chatbot_copilot_token');
+            if (!token) return;
+            var modelSelect = document.getElementById('copilotModelSelect');
+            if (!modelSelect) return;
+            modelSelect.innerHTML = '<option value="">Loading models...</option>';
+            fetch('api/copilot/models', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ copilot_token: token })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    modelSelect.innerHTML = '<option value="">Error loading models</option>';
+                    return;
+                }
+                var models = data.models || [];
+                // Sort: chat models first, prefer non-preview
+                models.sort(function(a, b) {
+                    if (a.type === 'chat' && b.type !== 'chat') return -1;
+                    if (a.type !== 'chat' && b.type === 'chat') return 1;
+                    if (!a.preview && b.preview) return -1;
+                    if (a.preview && !b.preview) return 1;
+                    return a.name.localeCompare(b.name);
+                });
+                var savedModel = localStorage.getItem('chatbot_copilot_model') || '';
+                modelSelect.innerHTML = models.map(function(m) {
+                    var label = m.name || m.id;
+                    if (m.preview) label += ' (preview)';
+                    var selected = (savedModel === m.id || (!savedModel && m.id.indexOf('gpt-4o-mini') >= 0)) ? ' selected' : '';
+                    return '<option value="' + m.id + '"' + selected + '>' + label + '</option>';
+                }).join('');
+                // If nothing was selected, select first
+                if (!modelSelect.value && models.length > 0) {
+                    modelSelect.value = models[0].id;
+                }
+                // Save the selected model
+                localStorage.setItem('chatbot_copilot_model', modelSelect.value);
+            })
+            .catch(function() {
+                modelSelect.innerHTML = '<option value="">Failed to load</option>';
+            });
+        }
+
+        function onCopilotModelChange() {
+            var sel = document.getElementById('copilotModelSelect');
+            if (sel) localStorage.setItem('chatbot_copilot_model', sel.value);
+        }
+
+        function updateCopilotUI() {
+            var token = localStorage.getItem('chatbot_copilot_token');
+            var githubToken = localStorage.getItem('chatbot_github_token');
+            var section = document.getElementById('copilotSection');
+            var status = document.getElementById('copilotStatus');
+            if (token && githubToken) {
+                // Validate & refresh the token on page load
+                fetch('api/copilot/validate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ github_token: githubToken })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.valid && data.copilot_token) {
+                        localStorage.setItem('chatbot_copilot_token', data.copilot_token);
+                        _showCopilotConnected(section, status);
+                    } else {
+                        // Token expired/invalid — disconnect
+                        localStorage.removeItem('chatbot_copilot_token');
+                        localStorage.removeItem('chatbot_github_token');
+                        section.innerHTML = '<button class="settings-btn settings-btn-primary" onclick="connectCopilot()">\ud83d\udc19 Connect via GitHub Copilot</button>';
+                        status.innerHTML = '<div class="settings-status error">Session expired — please reconnect</div>';
+                        updateLlmSourceSelector();
+                    }
+                })
+                .catch(function() {
+                    // Network error — show connected but note validation failed
+                    _showCopilotConnected(section, status);
+                });
+            } else if (token) {
+                // Have copilot token but no github token — stale state
+                _showCopilotConnected(section, status);
+            } else {
+                section.innerHTML = '<button class="settings-btn settings-btn-primary" onclick="connectCopilot()">\ud83d\udc19 Connect via GitHub Copilot</button>';
+                status.innerHTML = '';
+            }
+        }
+
+        function _showCopilotConnected(section, status) {
+            section.innerHTML =
+                '<div class="copilot-connected">' +
+                '<div class="settings-status success">\u2705 Connected to GitHub Copilot</div>' +
+                '<label class="settings-label" style="margin-top:10px">Model</label>' +
+                '<select class="settings-input" id="copilotModelSelect" onchange="onCopilotModelChange()" style="margin-bottom:8px">' +
+                '<option value="">Loading models...</option>' +
+                '</select>' +
+                '<button class="settings-btn settings-btn-danger" style="margin-top:4px" onclick="disconnectCopilot()">Disconnect</button>' +
+                '</div>';
+            status.innerHTML = '';
+            loadCopilotModels();
+        }
+
+        function disconnectCopilot() {
+            localStorage.removeItem('chatbot_copilot_token');
+            localStorage.removeItem('chatbot_github_token');
+            localStorage.removeItem('chatbot_copilot_refresh_in');
+            if (copilotPollInterval) { clearInterval(copilotPollInterval); copilotPollInterval = null; }
+            if (localStorage.getItem('chatbot_llm_source') === 'copilot') {
+                localStorage.setItem('chatbot_llm_source', 'default_remote');
+                setLlmSource('default_remote');
+            }
+            updateCopilotUI();
+            updateLlmSourceSelector();
+            updateActiveModeIndicator();
+        }
+
+        /* ── Chunk Threshold ── */
+        function saveChunkThreshold() {
+            var val = document.getElementById('chunkThresholdSelect').value;
+            localStorage.setItem('chatbot_chunk_threshold', val);
+            document.getElementById('chunkThresholdStatus').innerHTML = '<div class="settings-status success">\u2705 Saved: ' + val + ' chunks</div>';
+            setTimeout(function() { document.getElementById('chunkThresholdStatus').innerHTML = ''; }, 2000);
+        }
+
+        /* ── Documents List ── */
+        function loadDocumentsList() {
+            var checklist = document.getElementById('docChecklist');
+            fetch('api/documents')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var docs = data.documents || data || [];
+                    var exclusions = JSON.parse(localStorage.getItem('chatbot_doc_exclusions') || '[]');
+                    if (docs.length === 0) {
+                        checklist.innerHTML = '<p style="color:var(--gray-400)">No documents indexed</p>';
+                        return;
+                    }
+                    checklist.innerHTML = docs.map(function(doc) {
+                        var name = typeof doc === 'string' ? doc : (doc.name || doc.filename);
+                        var checked = exclusions.indexOf(name) === -1 ? 'checked' : '';
+                        return '<label class="doc-check-item">' +
+                            '<input type="checkbox" ' + checked + ' onchange="updateDocSelection()" data-doc="' + name.replace(/"/g,'&quot;') + '">' +
+                            '<span>' + name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span></label>';
+                    }).join('');
+                })
+                .catch(function() {
+                    checklist.innerHTML = '<p style="color:#dc2626">Failed to load documents</p>';
+                });
+        }
+
+        function updateDocSelection() {
+            var exclusions = [];
+            document.querySelectorAll('#docChecklist input[type="checkbox"]').forEach(function(cb) {
+                if (!cb.checked) exclusions.push(cb.dataset.doc);
+            });
+            localStorage.setItem('chatbot_doc_exclusions', JSON.stringify(exclusions));
+        }
+
+        function selectAllDocs(selectAll) {
+            document.querySelectorAll('#docChecklist input[type="checkbox"]').forEach(function(cb) {
+                cb.checked = selectAll;
+            });
+            updateDocSelection();
+        }
+
+        /* ── File Upload ── */
+        function handleFileUpload(files) {
+            if (!files || files.length === 0) return;
+            var progressEl = document.getElementById('uploadProgress');
+            Array.from(files).forEach(function(file) {
+                var formData = new FormData();
+                formData.append('file', file);
+                progressEl.innerHTML = '<div class="settings-status info">Uploading ' + file.name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '...</div>';
+                fetch('api/upload', { method: 'POST', body: formData })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.error) {
+                            progressEl.innerHTML = '<div class="settings-status error">\u274c ' + esc(data.error) + '</div>';
+                        } else {
+                            progressEl.innerHTML = '<div class="settings-status success">\u2705 Uploaded ' + file.name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>';
+                            loadUploadedFiles();
+                        }
+                    })
+                    .catch(function() {
+                        progressEl.innerHTML = '<div class="settings-status error">\u274c Upload failed</div>';
+                    });
+            });
+            document.getElementById('uploadFileInput').value = '';
+        }
+
+        function loadUploadedFiles() {
+            var list = document.getElementById('uploadList');
+            fetch('api/user/files')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var files = data.files || data || [];
+                    if (files.length === 0) {
+                        list.innerHTML = '<p style="font-size:12px;color:var(--gray-400)">No uploaded files</p>';
+                        return;
+                    }
+                    list.innerHTML = files.map(function(f) {
+                        var name = typeof f === 'string' ? f : (f.name || f.filename);
+                        return '<div class="upload-item">' +
+                            '<span class="upload-item-name">\ud83d\udcc4 ' + name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span>' +
+                            '<button class="upload-item-delete" onclick="deleteUploadedFile(\'' + name.replace(/'/g, "\\'") + '\')" title="Delete">\u00d7</button>' +
+                            '</div>';
+                    }).join('');
+                })
+                .catch(function() {
+                    list.innerHTML = '<p style="font-size:12px;color:var(--gray-400)">Could not load files</p>';
+                });
+        }
+
+        function deleteUploadedFile(name) {
+            fetch('api/user/files/' + encodeURIComponent(name), { method: 'DELETE' })
+                .then(function() { loadUploadedFiles(); })
+                .catch(function() {});
+        }
+
+        function setupDragDrop(areaId, handler) {
+            var area = document.getElementById(areaId);
+            if (!area) return;
+            area.addEventListener('dragover', function(e) { e.preventDefault(); area.classList.add('dragover'); });
+            area.addEventListener('dragleave', function() { area.classList.remove('dragover'); });
+            area.addEventListener('drop', function(e) {
+                e.preventDefault(); area.classList.remove('dragover');
+                handler(e.dataTransfer.files);
+            });
+        }
+
+        /* ── Admin ── */
+        var adminToken = null;
+
+        function adminLogin() {
+            var pw = document.getElementById('adminPassword').value;
+            fetch('api/admin/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ password: pw })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 'ok' && data.token) {
+                    adminToken = data.token;
+                    document.getElementById('adminLoginSection').style.display = 'none';
+                    document.getElementById('adminPanel').style.display = 'block';
+                    loadAdminDocs();
+                } else {
+                    document.getElementById('adminLoginStatus').innerHTML = '<div class="settings-status error">\u274c Invalid password</div>';
+                }
+            })
+            .catch(function() {
+                document.getElementById('adminLoginStatus').innerHTML = '<div class="settings-status error">\u274c Login failed</div>';
+            });
+        }
+
+        function handleAdminUpload(files) {
+            if (!files || files.length === 0) return;
+            var progressEl = document.getElementById('adminUploadProgress');
+            Array.from(files).forEach(function(file) {
+                var formData = new FormData();
+                formData.append('file', file);
+                progressEl.innerHTML = '<div class="settings-status info">Uploading ' + file.name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '...</div>';
+                fetch('api/admin/upload', { method: 'POST', body: formData, headers: adminToken ? {'X-Admin-Token': adminToken} : {} })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.error) {
+                            progressEl.innerHTML = '<div class="settings-status error">\u274c ' + esc(data.error) + '</div>';
+                        } else {
+                            progressEl.innerHTML = '<div class="settings-status success">\u2705 Uploaded ' + file.name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div>';
+                            loadAdminDocs();
+                        }
+                    })
+                    .catch(function() {
+                        progressEl.innerHTML = '<div class="settings-status error">\u274c Upload failed</div>';
+                    });
+            });
+            document.getElementById('adminUploadInput').value = '';
+        }
+
+        function loadAdminDocs() {
+            var list = document.getElementById('adminDocList');
+            fetch('api/documents')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var docs = data.documents || data || [];
+                    if (docs.length === 0) {
+                        list.innerHTML = '<p style="font-size:12px;color:var(--gray-400)">No documents</p>';
+                        return;
+                    }
+                    list.innerHTML = docs.map(function(d) {
+                        var name = typeof d === 'string' ? d : (d.name || d.filename);
+                        return '<div class="upload-item">' +
+                            '<span class="upload-item-name">\ud83d\udcc4 ' + name.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</span>' +
+                            '<button class="upload-item-delete" onclick="adminDeleteDoc(\'' + name.replace(/'/g, "\\'") + '\')" title="Delete">\u00d7</button>' +
+                            '</div>';
+                    }).join('');
+                })
+                .catch(function() {});
+        }
+
+        function adminDeleteDoc(name) {
+            fetch('api/admin/documents/' + encodeURIComponent(name), {
+                method: 'DELETE',
+                headers: adminToken ? {'X-Admin-Token': adminToken} : {}
+            })
+            .then(function() { loadAdminDocs(); })
+            .catch(function() {});
+        }
+
+        function forceReindex() {
+            var progressEl = document.getElementById('reindexProgress');
+            progressEl.innerHTML = '<div class="settings-status info">Starting re-index...</div>';
+            fetch('api/reingest', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ force: true, token: adminToken })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    progressEl.innerHTML = '<div class="settings-status error">\u274c ' + esc(data.error) + '</div>';
+                    return;
+                }
+                progressEl.innerHTML = '<div class="settings-status success">\u2705 Re-index started</div>' +
+                    '<div class="progress-bar-container"><div class="progress-bar-fill" id="reindexBar"></div></div>';
+                pollReindexProgress();
+            })
+            .catch(function() {
+                progressEl.innerHTML = '<div class="settings-status error">\u274c Failed to start</div>';
+            });
+        }
+
+        function pollReindexProgress() {
+            var iv = setInterval(function() {
+                fetch('api/ingest-progress')
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        var pct = data.progress || 0;
+                        var bar = document.getElementById('reindexBar');
+                        if (bar) bar.style.width = pct + '%';
+                        if (pct >= 100 || data.done) {
+                            clearInterval(iv);
+                            document.getElementById('reindexProgress').innerHTML = '<div class="settings-status success">\u2705 Re-index complete</div>';
+                        }
+                    })
+                    .catch(function() { clearInterval(iv); });
+            }, 2000);
+        }
+
+        /* ── Admin Tag Editor ── */
+        var _availableTags = [];
+        var _docTagsMap = {};
+        function loadAdminTags() {
+            var el = document.getElementById('adminTagEditor');
+            el.innerHTML = '<div class="settings-status info">Loading tags...</div>';
+            fetch('api/admin/tags', { headers: adminToken ? {'X-Admin-Token': adminToken} : {} })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.error) { el.innerHTML = '<div class="settings-status error">\u274c ' + esc(data.error) + '</div>'; return; }
+                    _availableTags = data.available_tags || [];
+                    var docs = data.documents || [];
+                    _docTagsMap = {};
+                    docs.forEach(function(d) { _docTagsMap[d.filename] = d.tags || []; });
+                    if (docs.length === 0) { el.innerHTML = '<p style="font-size:12px;color:var(--gray-400)">No documents tagged yet</p>'; return; }
+                    var html = '<div style="font-size:12px">';
+                    docs.forEach(function(d) {
+                        var safeName = d.filename.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+                        var tags = d.tags || [];
+                        var tagsHtml = tags.map(function(t) {
+                            return '<span style="background:var(--gray-700);padding:2px 6px;border-radius:4px;font-size:11px;margin:1px">' + t + '</span>';
+                        }).join(' ');
+                        html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--gray-800)">' +
+                            '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px" title="' + safeName + '">\ud83d\udcc4 ' + safeName + '</span>' +
+                            '<div style="display:flex;gap:4px;align-items:center;flex-shrink:0;flex-wrap:wrap;max-width:60%">' + tagsHtml +
+                            ' <button class="settings-btn" style="padding:2px 8px;font-size:11px" onclick="editDocTags(\'' + d.filename.replace(/'/g,"\\'") + '\')">\u270f\ufe0f</button>' +
+                            '</div></div>';
+                    });
+                    html += '</div>';
+                    el.innerHTML = html;
+                })
+                .catch(function() { el.innerHTML = '<div class="settings-status error">\u274c Failed to load tags</div>'; });
+        }
+
+        function editDocTags(filename) {
+            var currentTags = _docTagsMap[filename] || [];
+            var checkboxes = _availableTags.map(function(tag) {
+                var checked = currentTags.indexOf(tag) >= 0 ? ' checked' : '';
+                return '<label style="display:inline-flex;align-items:center;gap:4px;margin:2px 6px;font-size:12px">' +
+                    '<input type="checkbox" class="tag-cb" value="' + tag + '"' + checked + '> ' + tag + '</label>';
+            }).join('');
+            var modal = document.createElement('div');
+            modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center';
+            modal.innerHTML = '<div style="background:var(--gray-900);border:1px solid var(--gray-700);border-radius:12px;padding:20px;max-width:500px;width:90%">' +
+                '<h4 style="margin-bottom:8px">Edit tags: ' + filename.replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</h4>' +
+                '<p style="font-size:11px;color:var(--gray-400);margin-bottom:8px">Current: ' + (currentTags.join(', ') || 'none') + '</p>' +
+                '<div style="display:flex;flex-wrap:wrap;margin-bottom:12px">' + checkboxes + '</div>' +
+                '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+                '<button class="settings-btn" onclick="this.closest(\'div[style*=fixed]\').remove()">Cancel</button>' +
+                '<button class="settings-btn settings-btn-primary" onclick="saveDocTags(\'' + filename.replace(/'/g,"\\'") + '\', this)">Save</button>' +
+                '</div><div id="tagSaveStatus" style="margin-top:6px"></div></div>';
+            document.body.appendChild(modal);
+        }
+
+        function saveDocTags(filename, btn) {
+            var modal = btn.closest('div[style*="fixed"]');
+            var cbs = modal.querySelectorAll('.tag-cb:checked');
+            var tags = [];
+            cbs.forEach(function(cb) { tags.push(cb.value); });
+            if (tags.length === 0) { modal.querySelector('#tagSaveStatus').innerHTML = '<span style="color:#dc2626">Select at least one tag</span>'; return; }
+            fetch('api/admin/tags/' + encodeURIComponent(filename), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-Admin-Token': adminToken || '' },
+                body: JSON.stringify({ tags: tags })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.error) { modal.querySelector('#tagSaveStatus').innerHTML = '<span style="color:#dc2626">' + esc(data.error) + '</span>'; return; }
+                modal.remove();
+                loadAdminTags();
+            })
+            .catch(function() { modal.querySelector('#tagSaveStatus').innerHTML = '<span style="color:#dc2626">Failed</span>'; });
+        }
+
+        function retagAllDocs() {
+            if (!confirm('Re-tag all documents using the LLM? This may take a minute.')) return;
+            var st = document.getElementById('retagStatus');
+            st.innerHTML = '<span style="color:var(--primary)">⏳ Re-tagging all documents with LLM...</span>';
+            fetch('api/admin/retag-all', {
+                method: 'POST',
+                headers: { 'X-Admin-Token': adminToken || '' }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.error) { st.innerHTML = '<span style="color:#dc2626">❌ ' + esc(data.error) + '</span>'; return; }
+                var count = Object.keys(data.results || {}).length;
+                st.innerHTML = '<span style="color:#22c55e">✅ Re-tagged ' + count + ' documents</span>';
+                loadAdminTags();
+            })
+            .catch(function() { st.innerHTML = '<span style="color:#dc2626">❌ Failed to re-tag</span>'; });
+        }
+
+        /* ── Data & Privacy ── */
+        function clearChatHistorySettings() {
+            if (!confirm('Clear all chat history?')) return;
+            localStorage.removeItem('chatbot_history');
+            newChat();
+        }
+
+        function clearAllSettings() {
+            if (!confirm('Clear all settings? This removes your preferences.')) return;
+            Object.keys(localStorage).filter(function(k) { return k.startsWith('chatbot_'); }).forEach(function(k) { localStorage.removeItem(k); });
+            loadSettingsState();
+        }
+
+        function deleteMyUploads() {
+            if (!confirm('Delete all your uploaded documents?')) return;
+            fetch('api/user/delete-data', { method: 'POST' })
+                .then(function() { loadUploadedFiles(); })
+                .catch(function() {});
+        }
+
+        function resetEverything() {
+            if (!confirm('This will clear ALL data: chat history, settings, uploads, and cookies. Continue?')) return;
+            Object.keys(localStorage).filter(function(k) { return k.startsWith('chatbot_'); }).forEach(function(k) { localStorage.removeItem(k); });
+            fetch('api/user/delete-data', { method: 'POST' }).catch(function() {});
+            document.cookie.split(';').forEach(function(c) {
+                document.cookie = c.trim().split('=')[0] + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+            });
+            location.reload();
+        }
+
+        /* ── Stop Generation ── */
+        function setSendButtonState(generating) {
+            if (generating) {
+                sendBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+                sendBtn.onclick = stopGeneration;
+                sendBtn.title = 'Stop generating';
+                sendBtn.disabled = false;
+                sendBtn.classList.add('stop-active');
+            } else {
+                sendBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13"/></svg>';
+                sendBtn.onclick = sendMessage;
+                sendBtn.title = '';
+                sendBtn.disabled = false;
+                sendBtn.classList.remove('stop-active');
+            }
+        }
+
+        function stopGeneration() {
+            if (currentAbortController) {
+                currentAbortController.abort();
+                currentAbortController = null;
+            }
+            isGenerating = false;
+            setSendButtonState(false);
+        }
+
+        /* ── Initialization ── */
+        function initNewFeatures() {
+            currentConversationId = generateId();
+            renderSidebar();
+
+            if (window.innerWidth >= 769) {
+                document.getElementById('chatSidebar').classList.add('open');
+            }
+
+            setupDragDrop('uploadArea', handleFileUpload);
+            setupDragDrop('adminUploadArea', handleAdminUpload);
+        }
+
+        document.addEventListener('DOMContentLoaded', initNewFeatures);
+
+        messageInput.focus();
+    </script>
+</body>
+</html>

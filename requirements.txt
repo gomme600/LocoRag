@@ -1,0 +1,17 @@
+# Core dependencies
+flask>=3.0
+requests>=2.31
+chromadb>=1.0
+pypdf>=4.0
+rank-bm25>=0.2.2
+
+# Document format support (optional — install what you need)
+python-docx>=1.0        # .docx files
+openpyxl>=3.1            # .xlsx files
+python-pptx>=0.6         # .pptx files
+beautifulsoup4>=4.12     # .html files
+Pillow>=10.0             # Image OCR support
+pytesseract>=0.3         # Image OCR support (requires tesseract-ocr system package)
+
+# Cross-encoder reranking (optional — improves retrieval quality)
+sentence-transformers>=2.2

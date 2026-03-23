@@ -1,0 +1,53 @@
+services:
+  # ── LLM Backend (Expert / Thinking model) ──────────────────────────
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    ports:
+      - "${LLM_PORT:-5001}:8080"
+    volumes:
+      - ${MODEL_DIR:-./models}:/models:ro
+    command: >
+      --model /models/${EXPERT_MODEL:-model.gguf}
+      --ctx-size ${EXPERT_CTX:-8192}
+      --threads ${LLM_THREADS:-4}
+      --host 0.0.0.0
+      --port 8080
+    profiles: ["local", "both"]
+    restart: unless-stopped
+
+  # ── LLM Backend (Fast / Orchestrator model) ────────────────────────
+  llm-fast:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    ports:
+      - "${LLM_FAST_PORT:-5002}:8080"
+    volumes:
+      - ${MODEL_DIR:-./models}:/models:ro
+    command: >
+      --model /models/${FAST_MODEL:-model-fast.gguf}
+      --ctx-size ${FAST_CTX:-8192}
+      --threads ${LLM_THREADS:-4}
+      --host 0.0.0.0
+      --port 8080
+    profiles: ["local", "both"]
+    restart: unless-stopped
+
+  # ── LocoRag Application ────────────────────────────────────────────
+  chatbot:
+    build: .
+    ports:
+      - "${APP_PORT:-5000}:5000"
+    volumes:
+      - ${DOCS_DIR:-./docs}:/docs:ro
+      - chroma_data:/data/chroma
+    environment:
+      - LLM_MODE=${LLM_MODE:-local}
+      - CONCURRENT_SLOTS=${CONCURRENT_SLOTS:-2}
+      - SECRET_KEY=${SECRET_KEY:-}
+      - REMOTE_LLM_URL=${REMOTE_LLM_URL:-}
+      - REMOTE_LLM_API_KEY=${REMOTE_LLM_API_KEY:-}
+      - REMOTE_FAST_MODEL=${REMOTE_FAST_MODEL:-}
+      - REMOTE_EXPERT_MODEL=${REMOTE_EXPERT_MODEL:-}
+    restart: unless-stopped
+
+volumes:
+  chroma_data:

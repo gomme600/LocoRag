@@ -1,0 +1,32 @@
+# Dependencies and environments
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+node_modules/
+
+# Data directories (mounted as volumes)
+docs/
+models/
+data/
+
+# ChromaDB data
+*.chroma/
+chroma_data/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Logs
+*.log
